@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import * as Y from 'yjs';
 import { setText, type Mode } from '../lib/model';
-import { ensureRoundFields, readSummary, roundMap, roundText, setRoundValue, RESULT_LABEL, type Result, type TextField } from '../lib/round';
+import { ensureRoundFields, readSummary, roundMap, roundText, setRoundTopic, setRoundValue, RESULT_LABEL, type Result, type TextField } from '../lib/round';
+import { TopicPicker } from './TopicPicker';
 import { DockFrame } from './Dock';
 import { useY } from '../lib/yhooks';
 import { cls } from '../lib/util';
@@ -116,6 +117,10 @@ export function RoundInfoPanel(props: { doc: Y.Doc; mode: Mode; onModeChange: (m
   return (
     <DockFrame title="Round info" onClose={props.onClose} testid="round-info" footer={<div className="t3 px-5 py-2.5 text-[11.5px]">Synced live with your partner.</div>}>
       <div className="space-y-4 px-5 py-4">
+        <div>
+          <Label>Topic</Label>
+          <TopicPicker value={String(rm.get('topic') ?? '')} onChange={(t) => setRoundTopic(doc, t)} />
+        </div>
         <div>
           <Label>Opponent</Label>
           <YField doc={doc} field="opponent" placeholder="School and/or names" />

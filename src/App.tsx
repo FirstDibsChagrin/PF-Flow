@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { DocList } from './components/Room';
+import { StatsPage } from './components/Stats';
 import { FlowPage } from './components/FlowPage';
 import { DialogHost, PresenceToastHost, ToastHost } from './components/ui';
 import { ShortcutsHost } from './components/Shortcuts';
@@ -29,6 +30,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<DocList kind="flow" />} />
         <Route path="/templates" element={<DocList kind="template" />} />
+        <Route path="/stats" element={<StatsPage />} />
         <Route path="/f/:code" element={<FlowPage kind="flow" />} />
         <Route path="/t/:id" element={<FlowPage kind="template" />} />
         <Route path="/r/:code/*" element={<LegacyRoom />} />

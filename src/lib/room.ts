@@ -10,7 +10,7 @@ import * as Y from 'yjs';
 import { acquireDoc, destroyDocEverywhere, LOCAL, withDoc, type DocSync } from './sync';
 import { copyFlowContent, initFlowDoc, meta, sheetOrder, timersMap, type Mode } from './model';
 import { transport } from './transport';
-import { fromBase64, isValidRoomCode, newId, newRoomCode } from './util';
+import { fromBase64, isFlowCode, isValidRoomCode, newFlowCode, newId, newRoomCode } from './util';
 import { EMPTY_SUMMARY, readSummary, roundMap, type RoundSummary } from './round';
 import { ensureExt, homeFingerprint, replaceExt, setTemplateRef } from './ext';
 
@@ -73,6 +73,23 @@ async function registerRoom(code: string): Promise<void> {
     if (!readPending().includes(code)) writePending([...readPending(), code]);
   }
 }
+/**
+ * A new, unused 6-digit flow code. Online, the server confirms it's free (retrying on the rare
+ * collision). Offline, the code is queued and registered on reconnect.
+ */
+async function claimFlowCode(): Promise<string> {
+  for (let i = 0; i < 12; i++) {
+    const code = newFlowCode();
+    try {
+      if (await transport.createRoom(code)) return code; // false = taken, try another
+    } catch {
+      await registerRoom(code); // offline: queue it
+      return code;
+    }
+  }
+  throw new Error('Could not find a free flow code');
+}
+
 /** Retry registering codes that were created offline. */
 export async function flushPendingRooms() {
   for (const c of readPending()) await registerRoom(c);
@@ -162,13 +179,14 @@ export function updateEntry(id: string, patch: Partial<Entry>) {
 }
 
 // ---------- create / copy ----------
-async function fill(dst: Loc, opts: { name: string; mode: Mode; kind: DocKind; from?: Loc | null; template?: { id: string; name: string } | null }) {
+async function fill(dst: Loc, opts: { name: string; mode: Mode; kind: DocKind; from?: Loc | null; template?: { id: string; name: string } | null; topic?: string | null }) {
   const owner = opts.template ? await homeFingerprint(homeCode()) : '';
   const write = (d: Y.Doc, src?: Y.Doc) => {
     if (src) copyFlowContent(src, d, { name: opts.name, mode: opts.mode, kind: opts.kind });
     else initFlowDoc(d, opts.name, opts.mode, opts.kind);
     ensureExt(d);
     if (opts.template) setTemplateRef(d, { id: opts.template.id, owner, name: opts.template.name });
+    if (opts.kind === 'flow' && opts.topic) d.transact(() => roundMap(d).set('topic', opts.topic), LOCAL);
     if (opts.kind === 'flow') {
       const lengths = readDefaultTimes(homeIndex().doc);
       d.transact(() => timersMap(d).set('lengths', lengths), LOCAL);
@@ -183,12 +201,17 @@ async function fill(dst: Loc, opts: { name: string; mode: Mode; kind: DocKind; f
 }
 
 /** Create a new flow with its own share code. Returns the code. */
-export async function createFlow(opts: { name: string; mode: Mode; from?: Loc | null; template?: { id: string; name: string } | null }): Promise<string> {
-  const code = newRoomCode();
-  await registerRoom(code);
+export async function createFlow(opts: {
+  name: string;
+  mode: Mode;
+  from?: Loc | null;
+  template?: { id: string; name: string } | null;
+  topic?: string | null;
+}): Promise<string> {
+  const code = await claimFlowCode();
   await fill(flowLoc(code), { ...opts, kind: 'flow' });
   const now = Date.now();
-  putEntry({ id: code, code, name: opts.name, mode: opts.mode, kind: 'flow', createdAt: now, updatedAt: now, round: EMPTY_SUMMARY });
+  putEntry({ id: code, code, name: opts.name, mode: opts.mode, kind: 'flow', createdAt: now, updatedAt: now, round: { ...EMPTY_SUMMARY, topic: opts.topic?.trim() ?? '' } });
   return code;
 }
 
@@ -208,8 +231,7 @@ export async function duplicateEntry(e: Entry): Promise<string> {
 /** Flows made before share codes existed live inside the home; give them their own code. */
 export async function ensureFlowCode(e: Entry): Promise<string> {
   if (e.code) return e.code;
-  const code = newRoomCode();
-  await registerRoom(code);
+  const code = await claimFlowCode();
   await fill(flowLoc(code), { name: e.name, mode: e.mode, kind: 'flow', from: locOf(e) });
   const old = locOf(e);
   const index = homeIndex().doc;
@@ -225,7 +247,7 @@ export type JoinResult = { ok: true; code: string } | { ok: false; error: string
 /** Add a partner's flow to your dashboard. Requires a connection the first time. */
 export async function joinFlow(raw: string): Promise<JoinResult> {
   const code = raw.toUpperCase();
-  if (!isValidRoomCode(code)) return { ok: false, error: 'Flow codes are 8 characters, like K7QM2XPA.' };
+  if (!isFlowCode(code)) return { ok: false, error: 'Flow codes are 6 digits, like 482 913.' };
   if (code === homeCode()) return { ok: false, error: "That's your own home code, not a flow code." };
   if (entriesMap(homeIndex().doc).has(code)) return { ok: true, code };
   try {
@@ -353,4 +375,17 @@ export async function refreshFlowSummaries(entries: Entry[]) {
 export async function pushExtToTemplate(flow: Y.Doc, templateId: string) {
   await withDoc(homeCode(), templateId, (s) => replaceExt(flow, s.doc));
   updateEntry(templateId, { updatedAt: Date.now() });
+}
+
+/** Topics used on my dashboard, most recently used first (deduped case-insensitively). */
+export function knownTopics(entries: Entry[]): string[] {
+  const seen = new Map<string, { label: string; at: number }>();
+  for (const e of entries) {
+    const t = e.kind === 'flow' ? e.round.topic.trim() : '';
+    if (!t) continue;
+    const k = t.toLowerCase();
+    const cur = seen.get(k);
+    if (!cur || e.createdAt > cur.at) seen.set(k, { label: cur?.label ?? t, at: Math.max(e.createdAt, cur?.at ?? 0) });
+  }
+  return [...seen.values()].sort((a, b) => b.at - a.at).map((x) => x.label);
 }

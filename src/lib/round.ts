@@ -3,6 +3,7 @@
 // round: Y.Map {
 //   opponent, judge, tournament, round, speaks, ballotNotes, feedback: Y.Text  (character-level merge)
 //   side: 'aff' | 'con' | undefined          (which side WE are on)
+//   topic: string | undefined                (the resolution, picked from known topics)
 //   result: 'win' | 'loss' | 'pending' | undefined
 // }
 // Speaking order is NOT stored here: it is the flow's existing meta.mode.
@@ -22,8 +23,9 @@ export interface RoundSummary {
   round: string;
   side: Side | '';
   result: Result | '';
+  topic: string;
 }
-export const EMPTY_SUMMARY: RoundSummary = { opponent: '', judge: '', tournament: '', round: '', side: '', result: '' };
+export const EMPTY_SUMMARY: RoundSummary = { opponent: '', judge: '', tournament: '', round: '', side: '', result: '', topic: '' };
 
 export const roundMap = (d: Y.Doc) => d.getMap<any>('round');
 
@@ -61,7 +63,16 @@ export function readSummary(d: Y.Doc): RoundSummary {
     round: readText(d, 'round').trim(),
     side: (m.get('side') as Side) || '',
     result: (m.get('result') as Result) || '',
+    topic: String(m.get('topic') ?? '').trim(),
   };
+}
+
+/** The round's resolution/topic: a short label picked from a list (not free typing), so it's a plain value. */
+export function setRoundTopic(d: Y.Doc, topic: string | null) {
+  d.transact(() => {
+    if (topic && topic.trim()) roundMap(d).set('topic', topic.trim());
+    else roundMap(d).delete('topic');
+  }, LOCAL);
 }
 
 export const RESULT_LABEL: Record<Result, string> = { win: 'Win', loss: 'Loss', pending: 'Pending' };

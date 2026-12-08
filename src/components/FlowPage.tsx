@@ -32,7 +32,7 @@ import { useStore } from '../lib/store';
 import { acquireDoc, releaseDoc } from '../lib/sync';
 import { transport } from '../lib/transport';
 import { useY } from '../lib/yhooks';
-import { cls, modKey } from '../lib/util';
+import { cls, formatCode, modKey } from '../lib/util';
 import { Sheet } from './Sheet';
 import { TimerBar, useTimerControls } from './TimerBar';
 import { confirmDialog, Icon, Menu, MenuItem, MenuSep, Presence, presenceToast, promptDialog, StatusPill, toast } from './ui';
@@ -393,7 +393,7 @@ function FlowView({ editor, kind }: { editor: FlowEditor; kind: 'flow' | 'templa
               data-testid="flow-code"
             >
               <span className="t3 text-[11px] font-medium uppercase tracking-wide">Code</span>
-              <span className="font-mono text-[13.5px] font-semibold tracking-[0.15em]">{editor.room}</span>
+              <span className="font-mono text-[13.5px] font-semibold tracking-[0.15em]">{formatCode(editor.room)}</span>
               <Icon.copy />
             </button>
           )}

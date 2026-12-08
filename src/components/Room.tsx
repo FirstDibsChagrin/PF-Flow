@@ -10,6 +10,7 @@ import {
   homeIndex,
   joinFlow,
   locOf,
+  knownTopics,
   readEntries,
   refreshFlowSummaries,
   renameEntry,
@@ -21,12 +22,13 @@ import { RESULT_LABEL, type Result } from '../lib/round';
 import { useStore } from '../lib/store';
 import { transport } from '../lib/transport';
 import { useY } from '../lib/yhooks';
-import { cls, normalizeRoomCode, timeAgo } from '../lib/util';
+import { cls, formatCode, normalizeRoomCode, timeAgo } from '../lib/util';
+import { TopicPicker } from './TopicPicker';
 import { confirmDialog, Icon, Menu, MenuItem, MenuSep, Modal, promptDialog, StatusPill, toast } from './ui';
 import { openSettings } from './SettingsPanel';
 import { openShortcuts } from './Shortcuts';
 
-function HomeHeader() {
+export function HomeHeader() {
   const status = useStore(homeIndex().status);
   return (
     <header className="flex h-14 shrink-0 items-center gap-6 border-b bd px-6" style={{ background: 'var(--panel)' }}>
@@ -38,6 +40,7 @@ function HomeHeader() {
         {[
           ['/', 'Flows'],
           ['/templates', 'Templates'],
+          ['/stats', 'Stats'],
         ].map(([p, l]) => (
           <NavLink key={p} end to={p} className={({ isActive }) => cls('btn', isActive ? 'bg-[var(--panel-2)] font-semibold' : 't2')}>
             {l}
@@ -85,8 +88,8 @@ function JoinBox() {
       </div>
       <input
         className="input !w-44 text-center font-mono text-[14px] uppercase tracking-[0.2em]"
-        placeholder="FLOW CODE"
-        maxLength={9}
+        placeholder="6-digit code"
+        maxLength={10}
         value={code}
         onChange={(e) => {
           setCode(normalizeRoomCode(e.target.value));
@@ -94,7 +97,7 @@ function JoinBox() {
         }}
         data-testid="join-code"
       />
-      <button className="btn btn-outline !px-4" disabled={busy || code.length < 8} data-testid="join-flow">
+      <button className="btn btn-outline !px-4" disabled={busy || code.length < 6} data-testid="join-flow">
         {busy ? 'Joining…' : 'Join'}
       </button>
     </form>
@@ -128,7 +131,7 @@ export function DocList({ kind }: { kind: DocKind }) {
       if (kind === 'flow' && !matchFilters(e, filters)) return false;
       if (!ql) return true;
       const r = e.round;
-      return [e.name, r.opponent, r.judge, r.tournament, r.round, r.side && `${r.side} my side`, r.result && RESULT_LABEL[r.result as Result]]
+      return [e.name, r.topic, r.opponent, r.judge, r.tournament, r.round, r.side && `${r.side} my side`, r.result && RESULT_LABEL[r.result as Result]]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(ql));
     });
@@ -167,7 +170,7 @@ export function DocList({ kind }: { kind: DocKind }) {
       }
     },
     useTemplate: async (e: Entry) => {
-      const code = await createFlow({ name: `Round ${flowCount + 1}`, mode: e.mode, from: locOf(e), template: { id: e.id, name: e.name } });
+      const code = await createFlow({ name: `Round ${flowCount + 1}`, mode: e.mode, from: locOf(e), template: { id: e.id, name: e.name }, topic: knownTopics(all)[0] ?? null });
       nav(`/f/${code}`);
     },
   };
@@ -264,7 +267,7 @@ export function DocList({ kind }: { kind: DocKind }) {
                   <div className="truncate text-[14px] font-medium">{e.name}</div>
                   <div className="t3 mt-0.5 text-[12px]">
                     Edited {timeAgo(e.updatedAt)} · created {new Date(e.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                    {e.code && <span className="ml-2 font-mono tracking-wider">{e.code}</span>}
+                    {e.code && <span className="ml-2 font-mono tracking-wider">{formatCode(e.code)}</span>}
                   </div>
                   {kind === 'flow' && <RoundLine e={e} />}
                 </div>
@@ -343,11 +346,13 @@ function NewFlowDialog({ templates, count, onClose }: { templates: Entry[]; coun
   const [mode, setMode] = useState<Mode>('aff');
   const [tpl, setTpl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // PF topics run for a month or two: default to the topic of my most recent round
+  const [topic, setTopic] = useState(() => knownTopics(readEntries(homeIndex().doc))[0] ?? '');
   const tplEntry = templates.find((t) => t.id === tpl);
   const submit = async () => {
     if (busy) return;
     setBusy(true);
-    const code = await createFlow({ name: name.trim() || `Round ${count + 1}`, mode, from: tplEntry ? locOf(tplEntry) : null, template: tplEntry ? { id: tplEntry.id, name: tplEntry.name } : null });
+    const code = await createFlow({ name: name.trim() || `Round ${count + 1}`, mode, from: tplEntry ? locOf(tplEntry) : null, template: tplEntry ? { id: tplEntry.id, name: tplEntry.name } : null, topic });
     onClose();
     nav(`/f/${code}`);
   };
@@ -364,6 +369,10 @@ function NewFlowDialog({ templates, count, onClose }: { templates: Entry[]; coun
           <div className="mb-1.5 text-[12.5px] font-medium t2">Name</div>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus onFocus={(e) => e.target.select()} placeholder="Round 3 vs Lincoln" />
         </label>
+        <div>
+          <div className="mb-1.5 text-[12.5px] font-medium t2">Topic</div>
+          <TopicPicker value={topic} onChange={(t) => setTopic(t ?? '')} testid="new-topic" />
+        </div>
         <div>
           <div className="mb-1.5 text-[12.5px] font-medium t2">Who speaks first?</div>
           <div className="grid grid-cols-2 gap-2">
@@ -415,6 +424,7 @@ function RoundLine({ e }: { e: Entry }) {
   if (r.tournament) bits.push(['', r.tournament + (r.round ? ` · ${r.round}` : '')]);
   else if (r.round) bits.push(['', r.round]);
   if (r.judge) bits.push(['Judge', r.judge]);
+  if (r.topic) bits.push(['Topic', r.topic.length > 48 ? r.topic.slice(0, 48) + '…' : r.topic]);
   if (!bits.length) return null;
   return (
     <div className="t2 mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px]" data-testid="round-line">
@@ -462,6 +472,7 @@ interface Filters {
   tournament?: string;
   judge?: string;
   opponent?: string;
+  topic?: string;
 }
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -474,11 +485,12 @@ function matchFilters(e: Entry, f: Filters): boolean {
   if (f.tournament && norm(r.tournament) !== norm(f.tournament)) return false;
   if (f.judge && norm(r.judge) !== norm(f.judge)) return false;
   if (f.opponent && norm(r.opponent) !== norm(f.opponent)) return false;
+  if (f.topic && norm(r.topic) !== norm(f.topic)) return false;
   return true;
 }
 
 /** Distinct non-empty values (case-insensitive), most common first. */
-function valuesOf(entries: Entry[], key: 'tournament' | 'judge' | 'opponent'): string[] {
+function valuesOf(entries: Entry[], key: 'tournament' | 'judge' | 'opponent' | 'topic'): string[] {
   const counts = new Map<string, { label: string; n: number }>();
   for (const e of entries) {
     const v = e.round[key].trim();
@@ -514,6 +526,7 @@ function FilterBar({ entries, filters, setFilters }: { entries: Entry[]; filters
     tournament: valuesOf(entries, 'tournament').map((v) => ({ value: v, label: v })),
     judge: valuesOf(entries, 'judge').map((v) => ({ value: v, label: v })),
     opponent: valuesOf(entries, 'opponent').map((v) => ({ value: v, label: v })),
+    topic: valuesOf(entries, 'topic').map((v) => ({ value: v, label: v })),
   };
   const chips: [keyof Filters, string][] = [
     ['side', 'My side'],
@@ -522,6 +535,7 @@ function FilterBar({ entries, filters, setFilters }: { entries: Entry[]; filters
     ['tournament', 'Tournament'],
     ['judge', 'Judge'],
     ['opponent', 'Opponent'],
+    ['topic', 'Topic'],
   ];
   const active = Object.values(filters).some(Boolean);
   return (

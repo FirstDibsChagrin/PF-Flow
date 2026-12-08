@@ -23,7 +23,7 @@ create or replace function public.pf_save_snapshot(
 language plpgsql security definer set search_path = public as $$
 declare new_id bigint;
 begin
-  if p_code !~ '^[A-Z2-9]{8}$' then raise exception 'invalid code'; end if;
+  if p_code !~ '^([A-Z2-9]{8}|[0-9]{6})$' then raise exception 'invalid code'; end if;
   if p_kind not in ('auto', 'manual') then raise exception 'invalid kind'; end if;
   if length(p_data) > 3000000 then raise exception 'snapshot too large'; end if;
   insert into rooms(code) values (p_code) on conflict (code) do nothing;

@@ -2,7 +2,7 @@
 -- No auth: every function requires the (high-entropy) room code; tables are not directly accessible.
 
 create table if not exists public.rooms (
-  code text primary key check (code ~ '^[A-Z2-9]{8}$'),
+  code text primary key check (code ~ '^([A-Z2-9]{8}|[0-9]{6})$'),
   created_at timestamptz not null default now()
 );
 create table if not exists public.doc_updates (
@@ -47,7 +47,7 @@ returns bigint
 language plpgsql security definer set search_path = public as $$
 declare new_id bigint;
 begin
-  if p_code !~ '^[A-Z2-9]{8}$' then
+  if p_code !~ '^([A-Z2-9]{8}|[0-9]{6})$' then
     raise exception 'invalid code';
   end if;
   if length(p_update) > 2000000 then
@@ -66,7 +66,7 @@ returns bigint
 language plpgsql security definer set search_path = public as $$
 declare new_id bigint;
 begin
-  if p_code !~ '^[A-Z2-9]{8}$' then
+  if p_code !~ '^([A-Z2-9]{8}|[0-9]{6})$' then
     raise exception 'invalid code';
   end if;
   insert into rooms(code) values (p_code) on conflict (code) do nothing;

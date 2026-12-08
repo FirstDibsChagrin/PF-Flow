@@ -12,7 +12,13 @@ export function randomString(len: number, alphabet: string): string {
   return out.join('');
 }
 
-export const newRoomCode = () => randomString(8, ROOM_ALPHABET);
+export const newRoomCode = () => randomString(8, ROOM_ALPHABET); // private home codes
+/** Flow share codes: 6 digits, easy to read out and type. */
+export const newFlowCode = () => randomString(6, '0123456789');
+/** A flow code: 6 digits (current) or 8 characters (flows made before short codes). */
+export const isFlowCode = (s: string) => /^\d{6}$/.test(s) || isValidRoomCode(s);
+/** "482913" -> "482 913" for display; other codes unchanged. */
+export const formatCode = (s: string) => (/^\d{6}$/.test(s) ? `${s.slice(0, 3)} ${s.slice(3)}` : s);
 export const newId = () => randomString(12, 'abcdefghijklmnopqrstuvwxyz0123456789');
 
 export function normalizeRoomCode(s: string): string {
