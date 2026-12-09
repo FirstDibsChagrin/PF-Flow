@@ -200,9 +200,111 @@ export function RoundInfoPanel(props: { doc: Y.Doc; mode: Mode; onModeChange: (m
 }
 
 /** Compact summary for the flow header button, e.g. "vs Lincoln · R3 · Win". */
-export function RoundInfoSummary({ doc }: { doc: Y.Doc }) {
+export function RoundInfoSummary({ doc, judging }: { doc: Y.Doc; judging?: boolean }) {
   useY(roundMap(doc), true);
   const s = readSummary(doc);
+  if (judging) {
+    const teams = s.affTeam || s.conTeam ? `${s.affTeam || 'Aff'} vs ${s.conTeam || 'Con'}` : '';
+    const parts = [teams, s.round, s.winner && `${s.winner === 'aff' ? 'Aff' : 'Con'} won`].filter(Boolean);
+    return <span className="min-w-0 max-w-[280px] truncate">{parts.length ? parts.join(' · ') : 'Judge info'}</span>;
+  }
   const parts = [s.opponent && `vs ${s.opponent}`, s.round, s.result && RESULT_LABEL[s.result]].filter(Boolean);
   return <span className="min-w-0 max-w-[240px] truncate">{parts.length ? parts.join(' · ') : 'Round info'}</span>;
+}
+
+/** Info panel for a round I'm judging: teams, who won, speaker points. */
+export function JudgeInfoPanel(props: { doc: Y.Doc; mode: Mode; onModeChange: (m: Mode) => void; onClose: () => void }) {
+  const { doc } = props;
+  const rm = roundMap(doc);
+  useY(rm);
+  const winner = (rm.get('winner') as 'aff' | 'con') || '';
+  useEffect(() => ensureRoundFields(doc), [doc]);
+  const team = (side: 'aff' | 'con') => {
+    const A = side === 'aff';
+    const p = A ? 'aff' : 'con';
+    return (
+      <div className="rounded-lg border bd p-3" data-testid={`team-${side}`}>
+        <div className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold">
+          <span className="h-2 w-2 rounded-full" style={{ background: A ? 'var(--aff)' : 'var(--con)' }} />
+          {A ? 'Aff / Pro' : 'Con'}
+        </div>
+        <YField doc={doc} field={A ? 'affTeam' : 'conTeam'} placeholder="School / team code" />
+        <div className="t2 mb-1 mt-2.5 text-[11.5px] font-medium">Speakers and points</div>
+        {([1, 2] as const).map((n) => (
+          <div key={n} className="mb-1.5 grid grid-cols-[1fr_76px] gap-2">
+            <YField doc={doc} field={`${p}S${n}` as TextField} placeholder={`Speaker ${n}`} />
+            <YField doc={doc} field={`${p}S${n}Pts` as TextField} placeholder="Pts" />
+          </div>
+        ))}
+      </div>
+    );
+  };
+  return (
+    <DockFrame title="Judge info" onClose={props.onClose} testid="judge-info" footer={<div className="t3 px-5 py-2.5 text-[11.5px]">A round you're judging: it isn't counted in your stats.</div>}>
+      <div className="space-y-4 px-5 py-4">
+        <div>
+          <Label>Topic</Label>
+          <TopicPicker value={String(rm.get('topic') ?? '')} onChange={(t) => setRoundTopic(doc, t)} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label>Tournament</Label>
+            <YField doc={doc} field="tournament" placeholder="e.g. Harvard" />
+          </div>
+          <div>
+            <Label>Round</Label>
+            <YField doc={doc} field="round" placeholder="e.g. R3, Quarters" />
+          </div>
+        </div>
+        {team('aff')}
+        {team('con')}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label>Speaking order</Label>
+            <Segmented
+              testid="speaking-order"
+              value={props.mode}
+              options={[
+                { value: 'aff', label: 'Aff first' },
+                { value: 'con', label: 'Con first' },
+              ]}
+              onChange={(v) => v && props.onModeChange(v)}
+            />
+          </div>
+          <div>
+            <Label>Winner</Label>
+            <Segmented
+              testid="winner"
+              value={winner}
+              allowClear
+              options={[
+                { value: 'aff', label: 'Aff', color: 'var(--aff)' },
+                { value: 'con', label: 'Con', color: 'var(--con)' },
+              ]}
+              onChange={(v) => setRoundValue(doc, 'winner', v)}
+            />
+          </div>
+        </div>
+      </div>
+    </DockFrame>
+  );
+}
+
+/** Side panel for typing notes and the feedback / RFD while judging. */
+export function NotesPanel({ doc, onClose }: { doc: Y.Doc; onClose: () => void }) {
+  useEffect(() => ensureRoundFields(doc), [doc]);
+  return (
+    <DockFrame title="Notes & feedback" onClose={onClose} testid="notes" footer={<div className="t3 px-5 py-2.5 text-[11.5px]">Saved with the flow and synced live.</div>}>
+      <div className="space-y-4 px-5 py-4">
+        <div>
+          <Label>Notes</Label>
+          <YTextInput doc={doc} ytext={roundText(doc, 'notes')} multiline minHeight={200} placeholder="Anything you want to remember about the round…" testid="notes" autoFocus />
+        </div>
+        <div>
+          <Label>Feedback / RFD</Label>
+          <YTextInput doc={doc} ytext={roundText(doc, 'rfd')} multiline minHeight={200} placeholder="Reason for decision and feedback for each team…" testid="rfd" />
+        </div>
+      </div>
+    </DockFrame>
+  );
 }

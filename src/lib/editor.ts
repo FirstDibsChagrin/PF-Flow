@@ -30,7 +30,7 @@ export interface Focus {
   node: string | null;
 }
 
-export type DockPanel = 'round' | 'tracker' | 'evidence' | 'chat' | 'ext' | 'history';
+export type DockPanel = 'round' | 'notes' | 'tracker' | 'evidence' | 'chat' | 'ext' | 'history';
 
 export class FlowEditor {
   doc: Y.Doc;

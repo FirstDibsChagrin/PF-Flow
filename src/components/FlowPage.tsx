@@ -18,15 +18,15 @@ import {
 } from '../lib/model';
 import { bindEntry, createTemplate, FLOW_DOC, homeCode, rememberFlow } from '../lib/room';
 import { currentFlow } from './SettingsPanel';
-import { RoundInfoPanel, RoundInfoSummary } from './RoundInfo';
-import { DOCK_ITEMS, DockStrip } from './Dock';
+import { JudgeInfoPanel, NotesPanel, RoundInfoPanel, RoundInfoSummary } from './RoundInfo';
+import { dockItemsFor, DockStrip } from './Dock';
 import { DockPanels } from './DockPanels';
 import { PreviewView, previewStore } from './History';
 import { ActivityRecorder, AUTO_SNAPSHOT_MS, flushPendingSnapshots, lastSnapshotAt, saveSnapshot, type RestoreNotice } from '../lib/history';
 import { partnerColor, settings } from '../lib/settings';
 import { clientKey } from '../lib/sync';
 import { chatArray, chatCellIndex, hasUnread } from '../lib/chat';
-import { ensureRoundFields } from '../lib/round';
+import { ensureRoundFields, isJudging } from '../lib/round';
 import { useSettings } from '../lib/settings';
 import { useStore } from '../lib/store';
 import { acquireDoc, releaseDoc } from '../lib/sync';
@@ -87,6 +87,7 @@ function FlowView({ editor, kind }: { editor: FlowEditor; kind: 'flow' | 'templa
   const name: string = m.get('name') || 'Untitled';
   const missing = status.serverSynced && !m.get('name') && sheets.length === 0;
   const dock = useStore(editor.dock);
+  const judging = kind === 'flow' && isJudging(doc);
   const roundOpen = dock === 'round';
   useEffect(() => {
     if (kind !== 'flow' || !m.get('name')) return;
@@ -247,7 +248,7 @@ function FlowView({ editor, kind }: { editor: FlowEditor; kind: 'flow' | 'templa
         return;
       }
       if (e.altKey && !mod && !e.shiftKey) {
-        const item = DOCK_ITEMS.find((d) => e.code === 'Key' + d.key && (kind === 'flow' || !d.flowOnly));
+        const item = dockItemsFor(kind, isJudging(doc)).find((d) => e.code === 'Key' + d.key);
         if (item) {
           e.preventDefault();
           if (item.id === 'round') ensureRoundFields(doc);
@@ -356,6 +357,11 @@ function FlowView({ editor, kind }: { editor: FlowEditor; kind: 'flow' | 'templa
           {name}
         </button>
         {kind === 'template' && <span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[11px] font-medium t2">Template</span>}
+        {judging && (
+          <span className="shrink-0 rounded-md bg-[var(--panel-2)] px-1.5 py-0.5 text-[11px] font-semibold t2" data-testid="judging-badge">
+            Judging
+          </span>
+        )}
         <div className="flex shrink-0 items-center whitespace-nowrap rounded-lg border bd p-0.5 text-[12px] font-medium" data-testid="mode-toggle" title="Speaking order: which side speaks first">
           {(['aff', 'con'] as Mode[]).map((s) => (
             <button
@@ -375,10 +381,10 @@ function FlowView({ editor, kind }: { editor: FlowEditor; kind: 'flow' | 'templa
               ensureRoundFields(doc);
               editor.toggleDock('round');
             }}
-            title="Round info: opponent, judge, tournament, result…"
+            title={judging ? 'Judge info: teams, winner, speaker points' : 'Round info: opponent, judge, tournament, result…'}
             data-testid="round-info-btn"
           >
-            <Icon.info /> <RoundInfoSummary doc={doc} />
+            <Icon.info /> <RoundInfoSummary doc={doc} judging={judging} />
           </button>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-3 whitespace-nowrap">
@@ -423,9 +429,11 @@ function FlowView({ editor, kind }: { editor: FlowEditor; kind: 'flow' | 'templa
             </>
           )}
         </div>
-        {dock === 'round' && kind === 'flow' && <RoundInfoPanel doc={doc} mode={mode} onModeChange={switchMode} onClose={() => editor.dock.set(null)} />}
-        {dock && dock !== 'round' && <DockPanels editor={editor} kind={kind} panel={dock} />}
-        <DockStrip editor={editor} kind={kind} dots={dockDots} />
+        {dock === 'round' && kind === 'flow' && !judging && <RoundInfoPanel doc={doc} mode={mode} onModeChange={switchMode} onClose={() => editor.dock.set(null)} />}
+        {dock === 'round' && kind === 'flow' && judging && <JudgeInfoPanel doc={doc} mode={mode} onModeChange={switchMode} onClose={() => editor.dock.set(null)} />}
+        {dock === 'notes' && judging && <NotesPanel doc={doc} onClose={() => editor.dock.set(null)} />}
+        {dock && dock !== 'round' && dock !== 'notes' && dockItemsFor(kind, judging).some((d) => d.id === dock) && <DockPanels editor={editor} kind={kind} panel={dock} />}
+        <DockStrip editor={editor} kind={kind} judging={judging} dots={judging ? {} : dockDots} />
       </div>
       {kind === 'flow' && <TimerBar doc={doc} mode={mode} />}
     </div>

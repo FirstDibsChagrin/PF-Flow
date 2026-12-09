@@ -108,6 +108,11 @@ npm run preview              # http://localhost:4173
   * By default it lists arguments extended at least once (or whose responses were). **Show all** adds the rest.
   * Click an argument or a chip to jump to that cell. The **Covered: Sum / FF** boxes and the short **note** are a checklist that syncs live.
 * **Topic:** Round info has a Topic, picked from topics you've used before or added with "+ New topic…". A new flow starts with your most recent round's topic. Topic is also a dashboard filter chip and part of search.
+* **Judging a round:** in **New flow**, choose **Judging** instead of Debating. You get the same grid, tabs, timers, tracker, evidence calls and history, with these differences:
+  * **Judge info** (ⓘ button / Alt+I) replaces Round info. It has topic, tournament, round, both teams (school / team code), all four speakers with their points, speaking order, and the winner.
+  * **Notes & feedback** panel (Alt+J): free-form notes plus the Feedback / RFD.
+  * Extensions and partner chat aren't shown.
+  * Judging flows have a "Judging" badge on the dashboard (with the winner) and a **Debating / Judging** filter chip, and **they never count in Stats**. Search also matches team names.
 * **Stats** (top bar): win/loss from Round info for the flows on your dashboard. It shows overall, Pro/Aff vs Con, spoke 1st vs 2nd, and a side × speaking-order grid, for all topics or one topic, plus a by-topic table (click a row to focus it).
   * A round counts once its Result is Win or Loss; Pending ones are listed separately.
   * "Spoke 1st" means My side matches the flow's speaking order (Aff first / Con first).
@@ -177,9 +182,10 @@ npm run preview              # http://localhost:4173
 
 | Keys | Action |
 | --- | --- |
-| Alt+I | Round info |
+| Alt+I | Round info (Judge info when judging) |
 | Alt+T | Drop/extend tracker |
 | Alt+V | Evidence calls |
+| Alt+J | Notes & feedback (judging flows) |
 | Alt+E | Extensions (also in the template editor) |
 | Alt+M | Partner chat |
 | Alt+H | Version history |

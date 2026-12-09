@@ -24,6 +24,7 @@ export interface Entry {
   updatedAt: number;
   code?: string; // flows: share code where the flow lives
   joined?: boolean; // flows: joined from a partner's code (you didn't create it)
+  judging?: boolean; // flows: a round I'm judging (never counted in stats)
   round: RoundSummary; // flows: snapshot of Round info for cards, filters and search
 }
 export interface Loc {
@@ -139,6 +140,7 @@ export function readEntries(d: Y.Doc): Entry[] {
       updatedAt: m.get('updatedAt') ?? m.get('createdAt') ?? 0,
       code: m.get('code'),
       joined: m.get('joined'),
+      judging: m.get('judging') || undefined,
       round: { ...EMPTY_SUMMARY, ...(m.get('round') || {}) },
     });
   });
@@ -179,7 +181,10 @@ export function updateEntry(id: string, patch: Partial<Entry>) {
 }
 
 // ---------- create / copy ----------
-async function fill(dst: Loc, opts: { name: string; mode: Mode; kind: DocKind; from?: Loc | null; template?: { id: string; name: string } | null; topic?: string | null }) {
+async function fill(
+  dst: Loc,
+  opts: { name: string; mode: Mode; kind: DocKind; from?: Loc | null; template?: { id: string; name: string } | null; topic?: string | null; judging?: boolean },
+) {
   const owner = opts.template ? await homeFingerprint(homeCode()) : '';
   const write = (d: Y.Doc, src?: Y.Doc) => {
     if (src) copyFlowContent(src, d, { name: opts.name, mode: opts.mode, kind: opts.kind });
@@ -187,6 +192,7 @@ async function fill(dst: Loc, opts: { name: string; mode: Mode; kind: DocKind; f
     ensureExt(d);
     if (opts.template) setTemplateRef(d, { id: opts.template.id, owner, name: opts.template.name });
     if (opts.kind === 'flow' && opts.topic) d.transact(() => roundMap(d).set('topic', opts.topic), LOCAL);
+    if (opts.kind === 'flow' && opts.judging) d.transact(() => meta(d).set('purpose', 'judge'), LOCAL);
     if (opts.kind === 'flow') {
       const lengths = readDefaultTimes(homeIndex().doc);
       d.transact(() => timersMap(d).set('lengths', lengths), LOCAL);
@@ -207,11 +213,12 @@ export async function createFlow(opts: {
   from?: Loc | null;
   template?: { id: string; name: string } | null;
   topic?: string | null;
+  judging?: boolean;
 }): Promise<string> {
   const code = await claimFlowCode();
   await fill(flowLoc(code), { ...opts, kind: 'flow' });
   const now = Date.now();
-  putEntry({ id: code, code, name: opts.name, mode: opts.mode, kind: 'flow', createdAt: now, updatedAt: now, round: { ...EMPTY_SUMMARY, topic: opts.topic?.trim() ?? '' } });
+  putEntry({ id: code, code, name: opts.name, mode: opts.mode, kind: 'flow', createdAt: now, updatedAt: now, round: { ...EMPTY_SUMMARY, topic: opts.topic?.trim() ?? '' }, judging: opts.judging || undefined });
   return code;
 }
 
@@ -225,7 +232,7 @@ export async function createTemplate(opts: { name: string; mode: Mode; from?: Lo
 
 export async function duplicateEntry(e: Entry): Promise<string> {
   const name = `${e.name} (copy)`;
-  return e.kind === 'flow' ? createFlow({ name, mode: e.mode, from: locOf(e) }) : createTemplate({ name, mode: e.mode, from: locOf(e) });
+  return e.kind === 'flow' ? createFlow({ name, mode: e.mode, from: locOf(e), judging: e.judging }) : createTemplate({ name, mode: e.mode, from: locOf(e) });
 }
 
 /** Flows made before share codes existed live inside the home; give them their own code. */
@@ -261,9 +268,10 @@ export async function joinFlow(raw: string): Promise<JoinResult> {
     createdAt: (meta(s.doc).get('createdAt') as number) || Date.now(),
     sheets: sheetOrder(s.doc).length,
     round: readSummary(s.doc),
+    judging: meta(s.doc).get('purpose') === 'judge',
   }));
   if (!info.name && !info.sheets) return { ok: false, error: 'No flow with that code.' };
-  putEntry({ id: code, code, name: info.name || 'Shared flow', mode: info.mode, kind: 'flow', createdAt: info.createdAt, updatedAt: Date.now(), joined: true, round: info.round });
+  putEntry({ id: code, code, name: info.name || 'Shared flow', mode: info.mode, kind: 'flow', createdAt: info.createdAt, updatedAt: Date.now(), joined: true, round: info.round, judging: info.judging || undefined });
   return { ok: true, code };
 }
 
@@ -272,7 +280,7 @@ export function rememberFlow(code: string, flow: Y.Doc) {
   if (entriesMap(homeIndex().doc).has(code)) return;
   const m = meta(flow);
   if (!m.get('name')) return;
-  putEntry({ id: code, code, name: m.get('name'), mode: m.get('mode') || 'aff', kind: 'flow', createdAt: m.get('createdAt') || Date.now(), updatedAt: Date.now(), joined: true, round: readSummary(flow) });
+  putEntry({ id: code, code, name: m.get('name'), mode: m.get('mode') || 'aff', kind: 'flow', createdAt: m.get('createdAt') || Date.now(), updatedAt: Date.now(), joined: true, round: readSummary(flow), judging: m.get('purpose') === 'judge' || undefined });
 }
 
 // ---------- delete / rename ----------
@@ -308,6 +316,8 @@ export function bindEntry(id: string, flow: Y.Doc): () => void {
     const mode = m.get('mode');
     if (name && e.get('name') !== name) updateEntry(id, { name });
     if (mode && e.get('mode') !== mode) updateEntry(id, { mode });
+    const judging = m.get('purpose') === 'judge';
+    if (!!e.get('judging') !== judging) updateEntry(id, { judging });
   };
   const rm = roundMap(flow);
   let roundTimer: any = null;
@@ -362,6 +372,8 @@ export async function refreshFlowSummaries(entries: Entry[]) {
       const mode = meta(d).get('mode');
       if (name && name !== e.name) updateEntry(e.id, { name });
       if (mode && mode !== e.mode) updateEntry(e.id, { mode });
+      const judging = meta(d).get('purpose') === 'judge';
+      if (!!e.judging !== judging) updateEntry(e.id, { judging });
       mirrorRound(e.id, readSummary(d));
       d.destroy();
     } catch {

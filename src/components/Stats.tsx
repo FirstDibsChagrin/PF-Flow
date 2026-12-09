@@ -97,7 +97,8 @@ export function StatsPage() {
   const index = homeIndex();
   const status = useStore(index.status);
   useY(entriesMap(index.doc), true);
-  const entries = readEntries(index.doc).filter((e) => e.kind === 'flow');
+  // rounds I judged never count toward our record
+  const entries = readEntries(index.doc).filter((e) => e.kind === 'flow' && !e.judging);
   const rounds: StatRound[] = useMemo(
     () => entries.map((e) => ({ side: e.round.side, mode: e.mode, result: e.round.result, topic: e.round.topic })),
     [JSON.stringify(entries.map((e) => [e.round.side, e.mode, e.round.result, e.round.topic]))],
@@ -115,7 +116,7 @@ export function StatsPage() {
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
             <h1 className="text-[22px] font-semibold tracking-tight">Stats</h1>
-            <p className="t2 mt-1 text-[13px]">Win/loss from the Round info on the flows in your dashboard (Result, My side, Topic) and each flow's speaking order.</p>
+            <p className="t2 mt-1 text-[13px]">Win/loss from the Round info on the flows in your dashboard (Result, My side, Topic) and each flow's speaking order. Rounds you judged aren't counted.</p>
           </div>
           <select className="input !w-auto max-w-[320px]" value={topic ?? ''} onChange={(e) => setTopic(e.target.value || null)} data-testid="stats-topic">
             <option value="">All topics</option>

@@ -5,21 +5,36 @@ import { cls, isMac } from '../lib/util';
 import { Icon } from './ui';
 
 const A = isMac ? '⌥' : 'Alt+';
-export const DOCK_ITEMS: { id: DockPanel; label: string; key: string; icon: () => JSX.Element; flowOnly?: boolean }[] = [
+export interface DockItem {
+  id: DockPanel;
+  label: string;
+  key: string;
+  icon: () => JSX.Element;
+  flowOnly?: boolean; // not in the template editor
+  debateOnly?: boolean; // not in flows I'm judging
+  judgeOnly?: boolean; // only in flows I'm judging
+}
+export const DOCK_ITEMS: DockItem[] = [
   { id: 'round', label: 'Round info', key: 'I', icon: Icon.info, flowOnly: true },
+  { id: 'notes', label: 'Notes & feedback', key: 'J', icon: Icon.edit, flowOnly: true, judgeOnly: true },
   { id: 'tracker', label: 'Drop/extend tracker', key: 'T', icon: Icon.tracker, flowOnly: true },
   { id: 'evidence', label: 'Evidence calls', key: 'V', icon: () => <Icon.card />, flowOnly: true },
-  { id: 'ext', label: 'Extensions', key: 'E', icon: Icon.book },
-  { id: 'chat', label: 'Partner chat', key: 'M', icon: Icon.chat, flowOnly: true },
+  { id: 'ext', label: 'Extensions', key: 'E', icon: Icon.book, debateOnly: true },
+  { id: 'chat', label: 'Partner chat', key: 'M', icon: Icon.chat, flowOnly: true, debateOnly: true },
   { id: 'history', label: 'Version history', key: 'H', icon: Icon.history, flowOnly: true },
 ];
+/** Dock panels available in this view. */
+export const dockItemsFor = (kind: 'flow' | 'template', judging: boolean) =>
+  DOCK_ITEMS.filter((d) => (kind === 'flow' || !d.flowOnly) && !(judging && d.debateOnly) && !(!judging && d.judgeOnly)).map((d) =>
+    judging && d.id === 'round' ? { ...d, label: 'Judge info' } : d,
+  );
 
 /** Vertical icon strip on the right edge; one panel open at a time. */
-export function DockStrip({ editor, kind, dots }: { editor: FlowEditor; kind: 'flow' | 'template'; dots?: Partial<Record<DockPanel, boolean>> }) {
+export function DockStrip({ editor, kind, judging, dots }: { editor: FlowEditor; kind: 'flow' | 'template'; judging: boolean; dots?: Partial<Record<DockPanel, boolean>> }) {
   const open = useStore(editor.dock);
   return (
     <div className="flex w-11 shrink-0 flex-col items-center gap-1 border-l bd py-2" style={{ background: 'var(--panel)' }} data-testid="dock-strip">
-      {DOCK_ITEMS.filter((d) => kind === 'flow' || !d.flowOnly).map((d) => (
+      {dockItemsFor(kind, judging).map((d) => (
         <button
           key={d.id}
           className={cls('btn relative !p-2', open === d.id ? 'bg-[var(--panel-2)] text-[var(--accent)]' : 't2')}

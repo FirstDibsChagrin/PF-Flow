@@ -12,7 +12,28 @@ import { LOCAL, SYSTEM } from './sync';
 import type { Side } from './model';
 
 export type Result = 'win' | 'loss' | 'pending';
-export const TEXT_FIELDS = ['opponent', 'judge', 'tournament', 'round', 'speaks', 'ballotNotes', 'feedback'] as const;
+export const TEXT_FIELDS = [
+  'opponent',
+  'judge',
+  'tournament',
+  'round',
+  'speaks',
+  'ballotNotes',
+  'feedback',
+  // judging flows
+  'affTeam',
+  'conTeam',
+  'affS1',
+  'affS1Pts',
+  'affS2',
+  'affS2Pts',
+  'conS1',
+  'conS1Pts',
+  'conS2',
+  'conS2Pts',
+  'notes',
+  'rfd',
+] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
 
 /** The subset mirrored onto dashboard entries (cards, filters, search). */
@@ -24,8 +45,23 @@ export interface RoundSummary {
   side: Side | '';
   result: Result | '';
   topic: string;
+  // judging flows
+  affTeam: string;
+  conTeam: string;
+  winner: Side | '';
 }
-export const EMPTY_SUMMARY: RoundSummary = { opponent: '', judge: '', tournament: '', round: '', side: '', result: '', topic: '' };
+export const EMPTY_SUMMARY: RoundSummary = {
+  opponent: '',
+  judge: '',
+  tournament: '',
+  round: '',
+  side: '',
+  result: '',
+  topic: '',
+  affTeam: '',
+  conTeam: '',
+  winner: '',
+};
 
 export const roundMap = (d: Y.Doc) => d.getMap<any>('round');
 
@@ -47,7 +83,7 @@ export function readText(d: Y.Doc, field: TextField): string {
   return t instanceof Y.Text ? t.toString() : '';
 }
 
-export function setRoundValue(d: Y.Doc, key: 'side' | 'result', value: string | null) {
+export function setRoundValue(d: Y.Doc, key: 'side' | 'result' | 'winner', value: string | null) {
   d.transact(() => {
     if (value) roundMap(d).set(key, value);
     else roundMap(d).delete(key);
@@ -64,6 +100,9 @@ export function readSummary(d: Y.Doc): RoundSummary {
     side: (m.get('side') as Side) || '',
     result: (m.get('result') as Result) || '',
     topic: String(m.get('topic') ?? '').trim(),
+    affTeam: readText(d, 'affTeam').trim(),
+    conTeam: readText(d, 'conTeam').trim(),
+    winner: (m.get('winner') as Side) || '',
   };
 }
 
@@ -86,3 +125,6 @@ export function ensureRoundFields(d: Y.Doc) {
     for (const f of missing) m.set(f, new Y.Text());
   }, SYSTEM);
 }
+
+/** A flow I'm judging (not debating): different info panel, no extensions/chat, excluded from stats. */
+export const isJudging = (d: Y.Doc) => d.getMap<any>('meta').get('purpose') === 'judge';

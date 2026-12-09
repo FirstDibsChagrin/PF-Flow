@@ -131,7 +131,7 @@ export function DocList({ kind }: { kind: DocKind }) {
       if (kind === 'flow' && !matchFilters(e, filters)) return false;
       if (!ql) return true;
       const r = e.round;
-      return [e.name, r.topic, r.opponent, r.judge, r.tournament, r.round, r.side && `${r.side} my side`, r.result && RESULT_LABEL[r.result as Result]]
+      return [e.name, r.topic, r.opponent, r.judge, r.tournament, r.round, r.affTeam, r.conTeam, e.judging && 'judging', r.side && `${r.side} my side`, r.result && RESULT_LABEL[r.result as Result]]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(ql));
     });
@@ -271,8 +271,13 @@ export function DocList({ kind }: { kind: DocKind }) {
                   </div>
                   {kind === 'flow' && <RoundLine e={e} />}
                 </div>
-                {kind === 'flow' && e.round.side && <SideBadge side={e.round.side} />}
-                {kind === 'flow' && e.round.result && <ResultBadge result={e.round.result} />}
+                {kind === 'flow' && e.judging && (
+                  <span className="whitespace-nowrap rounded-md bg-[var(--panel-2)] px-2 py-0.5 text-[11.5px] font-semibold t2" data-testid="card-judging">
+                    Judging{e.round.winner ? ` · ${e.round.winner === 'aff' ? 'Aff' : 'Con'} won` : ''}
+                  </span>
+                )}
+                {kind === 'flow' && !e.judging && e.round.side && <SideBadge side={e.round.side} />}
+                {kind === 'flow' && !e.judging && e.round.result && <ResultBadge result={e.round.result} />}
                 {e.joined && <span className="t2 rounded-md bg-[var(--panel-2)] px-2 py-0.5 text-[11.5px] font-medium">Shared with you</span>}
                 <ModeBadge mode={e.mode} />
                 {kind === 'template' && (
@@ -348,11 +353,12 @@ function NewFlowDialog({ templates, count, onClose }: { templates: Entry[]; coun
   const [busy, setBusy] = useState(false);
   // PF topics run for a month or two: default to the topic of my most recent round
   const [topic, setTopic] = useState(() => knownTopics(readEntries(homeIndex().doc))[0] ?? '');
+  const [judging, setJudging] = useState(false);
   const tplEntry = templates.find((t) => t.id === tpl);
   const submit = async () => {
     if (busy) return;
     setBusy(true);
-    const code = await createFlow({ name: name.trim() || `Round ${count + 1}`, mode, from: tplEntry ? locOf(tplEntry) : null, template: tplEntry ? { id: tplEntry.id, name: tplEntry.name } : null, topic });
+    const code = await createFlow({ name: name.trim() || `Round ${count + 1}`, mode, from: tplEntry ? locOf(tplEntry) : null, template: tplEntry ? { id: tplEntry.id, name: tplEntry.name } : null, topic, judging });
     onClose();
     nav(`/f/${code}`);
   };
@@ -369,6 +375,28 @@ function NewFlowDialog({ templates, count, onClose }: { templates: Entry[]; coun
           <div className="mb-1.5 text-[12.5px] font-medium t2">Name</div>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus onFocus={(e) => e.target.select()} placeholder="Round 3 vs Lincoln" />
         </label>
+        <div>
+          <div className="mb-1.5 text-[12.5px] font-medium t2">This round I'm…</div>
+          <div className="grid grid-cols-2 gap-2" data-testid="purpose">
+            {(
+              [
+                [false, 'Debating', 'Our round: counts in Stats'],
+                [true, 'Judging', 'Someone else’s round: not in Stats'],
+              ] as [boolean, string, string][]
+            ).map(([j, label, hint]) => (
+              <button
+                type="button"
+                key={label}
+                className={cls('rounded-lg border px-3 py-2 text-left text-[13px] transition', judging === j ? 'border-[var(--accent)] bg-[var(--focus-bg)] font-semibold' : 'bd t2')}
+                onClick={() => setJudging(j)}
+                data-testid={`purpose-${label.toLowerCase()}`}
+              >
+                {label}
+                <div className="t3 text-[11.5px] font-normal">{hint}</div>
+              </button>
+            ))}
+          </div>
+        </div>
         <div>
           <div className="mb-1.5 text-[12.5px] font-medium t2">Topic</div>
           <TopicPicker value={topic} onChange={(t) => setTopic(t ?? '')} testid="new-topic" />
@@ -420,10 +448,11 @@ function NewFlowDialog({ templates, count, onClose }: { templates: Entry[]; coun
 function RoundLine({ e }: { e: Entry }) {
   const r = e.round;
   const bits: [string, string][] = [];
-  if (r.opponent) bits.push(['vs', r.opponent]);
+  if (e.judging && (r.affTeam || r.conTeam)) bits.push(['', `${r.affTeam || 'Aff'} (Aff) vs ${r.conTeam || 'Con'} (Con)`]);
+  if (!e.judging && r.opponent) bits.push(['vs', r.opponent]);
   if (r.tournament) bits.push(['', r.tournament + (r.round ? ` · ${r.round}` : '')]);
   else if (r.round) bits.push(['', r.round]);
-  if (r.judge) bits.push(['Judge', r.judge]);
+  if (r.judge && !e.judging) bits.push(['Judge', r.judge]);
   if (r.topic) bits.push(['Topic', r.topic.length > 48 ? r.topic.slice(0, 48) + '…' : r.topic]);
   if (!bits.length) return null;
   return (
@@ -466,6 +495,7 @@ export function ResultBadge({ result }: { result: Result }) {
 
 // ---------- filters ----------
 interface Filters {
+  purpose?: 'debating' | 'judging';
   side?: Side;
   result?: Result;
   mode?: Mode;
@@ -478,6 +508,7 @@ const norm = (s: string) => s.trim().toLowerCase();
 
 function matchFilters(e: Entry, f: Filters): boolean {
   const r = e.round;
+  if (f.purpose && (f.purpose === 'judging') !== !!e.judging) return false;
   if (f.side && r.side !== f.side) return false;
   // a flow with no result recorded yet counts as Pending
   if (f.result && (r.result || 'pending') !== f.result) return false;
@@ -510,6 +541,10 @@ function FilterBar({ entries, filters, setFilters }: { entries: Entry[]; filters
     setOpen(null);
   };
   const options: Record<keyof Filters, { value: string; label: string }[]> = {
+    purpose: [
+      { value: 'debating', label: 'Debating' },
+      { value: 'judging', label: 'Judging' },
+    ],
     side: [
       { value: 'aff', label: 'Aff' },
       { value: 'con', label: 'Con' },
@@ -529,6 +564,7 @@ function FilterBar({ entries, filters, setFilters }: { entries: Entry[]; filters
     topic: valuesOf(entries, 'topic').map((v) => ({ value: v, label: v })),
   };
   const chips: [keyof Filters, string][] = [
+    ['purpose', 'Debating / Judging'],
     ['side', 'My side'],
     ['result', 'Result'],
     ['mode', 'Speaking order'],
