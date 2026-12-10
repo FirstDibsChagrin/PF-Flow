@@ -9,7 +9,7 @@ import { useY } from '../lib/yhooks';
 import { cls, modKey } from '../lib/util';
 import { CALL_LABEL, CALL_STATUSES, callNote, type CallStatus } from '../lib/evidence';
 import { ASK_LABEL, ASK_STATUSES, CX_SHORT, CX_TAGS, askText, type AskStatus, type AskCx } from '../lib/ask';
-import { contColor, contentionOf } from '../lib/organizer';
+import { contColor, contentionOf } from '../lib/contentionDoc';
 import { defaultContentionName } from '../lib/contentions';
 import { promptDialog, toast } from './ui';
 import { YTextInput } from './RoundInfo';
@@ -174,11 +174,10 @@ const NodeView = memo(function NodeView({ id, level, ctx }: { id: string; level:
       {contKey && (
         <button
           className="cont-label"
-          title={`Contention ${cNum}${cName ? `: ${cName}` : ''}. Click to open it in the speech organizer.`}
+          title={`Contention ${cNum}${cName ? `: ${cName}` : ''}. Click to rename.`}
           onMouseDown={(e) => {
             e.preventDefault();
-            ctx.editor.orgTarget.set(`c:${id}`);
-            ctx.editor.dock.set('org');
+            void renameContention(ctx.editor, id);
           }}
           data-testid="cont-label"
         >

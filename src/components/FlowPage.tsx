@@ -25,7 +25,7 @@ import { PreviewView, previewStore } from './History';
 import { ActivityRecorder, AUTO_SNAPSHOT_MS, flushPendingSnapshots, lastSnapshotAt, saveSnapshot, type RestoreNotice } from '../lib/history';
 import { partnerColor, settings } from '../lib/settings';
 import { clientKey } from '../lib/sync';
-import { analyzeFlow, contentionCells } from '../lib/organizer';
+import { analyzeFlow, contentionCells } from '../lib/contentionDoc';
 import { chatArray, chatCellIndex, hasUnread } from '../lib/chat';
 import { ensureRoundFields, isJudging } from '../lib/round';
 import { useSettings } from '../lib/settings';

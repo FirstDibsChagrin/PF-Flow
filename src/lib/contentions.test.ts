@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeSheet, buildThread, defaultContentionName, groupTitle, moveInOrder, organize, type CColumn, type CNode, type CSheet } from './contentions';
+import { analyzeSheet, defaultContentionName, groupTitle, type CColumn, type CNode, type CSheet } from './contentions';
 
 const A = 'aff' as const;
 const N = 'con' as const;
@@ -104,52 +104,6 @@ describe('rows and membership', () => {
     const con = analyzeSheet(sheet([m('A', 'x')], CON_COLS, 'con'));
     const extra = analyzeSheet(sheet([m('A', 'aff weigh'), blank('p', [m('B', 'con weigh')])], EXTRA_COLS, 'extra'));
     expect([aff.groups[0].side, con.groups[0].side, ...extra.groups.map((g) => g.side)]).toEqual(['aff', 'con', 'aff', 'con']);
-  });
-});
-
-describe('condensed thread', () => {
-  it('nests responses with speech tags, only the group’s cells', () => {
-    const s = sheet([m('A', 'Econ', [n('r1', [n('s1')], { mark: 'extended' }), m('r2', 'Turn')])]);
-    const a = analyzeSheet(s);
-    const t = buildThread(a, 'c:A');
-    expect(t.map((x) => [x.id, x.col, x.children.map((c) => [c.id, c.col, c.mark, c.children.map((g) => g.col)])])).toEqual([['A', 'AC', [['r1', 'NR', 'extended', ['AS']]]]]);
-    expect(buildThread(a, 'c:r2').map((x) => [x.id, x.col])).toEqual([['r2', 'NR']]);
-  });
-  it('skips placeholders and lifts their responses', () => {
-    const a = analyzeSheet(sheet([blank('p', [m('off', 'Off', [n('ans')])])]));
-    expect(buildThread(a, 'c:off').map((x) => [x.id, x.col, x.children.map((c) => c.col)])).toEqual([['off', 'NR', ['AS']]]);
-  });
-  it('null group = whole tab', () => {
-    const a = analyzeSheet(sheet([n('A'), m('B', 'x', [n('c')])]));
-    expect(buildThread(a, null).map((x) => x.id)).toEqual(['A', 'B']);
-  });
-});
-
-describe('organizer order', () => {
-  const affTab = analyzeSheet(sheet([n('u'), m('a1', 'Econ'), m('a2', 'Health')]));
-  const conTab = analyzeSheet({ ...sheet([m('c1', 'Trade')], CON_COLS, 'con'), id: 's2' });
-  const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
-
-  it('default: ours in grid order, then theirs, then weighing', () => {
-    const { order } = organize([affTab, conTab], 'con', [], new Set());
-    expect(ids(order)).toEqual(['c:c1', 'u:s1', 'c:a1', 'c:a2', 'w']);
-    expect(order.map((x) => x.label)).toEqual(['Our C1', 'Unsorted (Aff tab)', 'Their C1', 'Their C2', 'Weighing']);
-  });
-  it('a stored order wins; new items append; removed ones drop out', () => {
-    const { order } = organize([affTab, conTab], 'aff', ['c:a2', 'w', 'c:gone', 'c:c1'], new Set());
-    expect(ids(order)).toEqual(['c:a2', 'w', 'c:c1', 'u:s1', 'c:a1']);
-  });
-  it('"Not going for" items leave the order but keep their place', () => {
-    const r = organize([affTab, conTab], 'aff', [], new Set(['c:a1']));
-    expect(ids(r.order)).toEqual(['u:s1', 'c:a2', 'c:c1', 'w']);
-    expect(ids(r.notGoing)).toEqual(['c:a1']);
-  });
-  it('My side unset: neutral labels', () => {
-    expect(organize([affTab, conTab], null, [], new Set()).order.map((x) => x.label)).toEqual(['Unsorted (Aff tab)', 'Aff C1', 'Aff C2', 'Con C1', 'Weighing']);
-  });
-  it('moveInOrder places an item before another or at the end', () => {
-    expect(moveInOrder(['a', 'b', 'c'], 'c', 'a')).toEqual(['c', 'a', 'b']);
-    expect(moveInOrder(['a', 'b', 'c'], 'a', null)).toEqual(['b', 'c', 'a']);
   });
 });
 

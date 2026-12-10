@@ -5,12 +5,10 @@ import { ChatPanel } from './Chat';
 import { ExtensionsPanel } from './Extensions';
 import { TrackerPanel } from './Tracker';
 import { EvidencePanel } from './Evidence';
-import { OrganizerPanel } from './Organizer';
 import { CrossfirePanel } from './Crossfire';
 
 export function DockPanels({ editor, kind, panel }: { editor: FlowEditor; kind: 'flow' | 'template'; panel: DockPanel }) {
   const close = () => editor.dock.set(null);
-  if (panel === 'org') return <OrganizerPanel editor={editor} onClose={close} />;
   if (panel === 'cx') return <CrossfirePanel editor={editor} onClose={close} />;
   if (panel === 'history') return <HistoryPanel editor={editor} onClose={close} />;
   if (panel === 'chat') return <ChatPanel editor={editor} onClose={close} />;

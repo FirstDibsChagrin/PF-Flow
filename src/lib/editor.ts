@@ -4,8 +4,8 @@ import { Store } from './store';
 import { LOCAL, PROVISIONAL, type DocSync } from './sync';
 import { cycleCall, setCall, toggleCall, type CallStatus } from './evidence';
 import { cycleAsk, setAsk, setAskCx, toggleAsk, type AskCx, type AskStatus } from './ask';
-import { setContention } from './organizer';
-import type { ContCellInfo } from './organizer';
+import { setContention } from './contentionDoc';
+import type { ContCellInfo } from './contentionDoc';
 import {
   childrenOf,
   deleteCell,
@@ -33,7 +33,7 @@ export interface Focus {
   node: string | null;
 }
 
-export type DockPanel = 'round' | 'notes' | 'org' | 'cx' | 'tracker' | 'evidence' | 'chat' | 'ext' | 'history';
+export type DockPanel = 'round' | 'notes' | 'cx' | 'tracker' | 'evidence' | 'chat' | 'ext' | 'history';
 
 export class FlowEditor {
   doc: Y.Doc;
@@ -51,8 +51,6 @@ export class FlowEditor {
   contCells = new Store<Record<string, ContCellInfo>>({});
   /** Ask popover anchored next to a cell's badge */
   askPopover = new Store<{ id: string; x: number; y: number } | null>(null);
-  /** organizer: item to open/scroll to when the panel opens */
-  orgTarget = new Store<string | null>(null);
   /** evidence-call popover anchored next to a cell's badge */
   callPopover = new Store<{ id: string; x: number; y: number } | null>(null);
   /** chat: message to scroll to / highlight when the chat panel opens */
@@ -66,7 +64,7 @@ export class FlowEditor {
   constructor(public sync: DocSync, public room: string, public id: string) {
     this.doc = sync.doc;
     this.undo = new Y.UndoManager(
-      [this.doc.getMap('nodes'), this.doc.getMap('sheets'), this.doc.getArray('sheetOrder'), this.doc.getMap('meta'), this.doc.getMap('org')],
+      [this.doc.getMap('nodes'), this.doc.getMap('sheets'), this.doc.getArray('sheetOrder'), this.doc.getMap('meta')],
       { trackedOrigins: new Set([LOCAL]), captureTimeout: 600 },
     );
     this.undo.on('stack-item-added', (e: any) => {

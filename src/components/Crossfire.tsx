@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FlowEditor } from '../lib/editor';
 import { ASK_LABEL, ASK_STATUSES, CX_SHORT, CX_TAGS, type AskCx, type AskStatus } from '../lib/ask';
 import { groupTitle, type Group } from '../lib/contentions';
-import { analyzeFlow, contColor } from '../lib/organizer';
+import { analyzeFlow, contColor } from '../lib/contentionDoc';
 import { getNode, meta, nodesMap, sheetsMap } from '../lib/model';
 import { useY, useYThrottled } from '../lib/yhooks';
 import { cls } from '../lib/util';
@@ -19,7 +19,7 @@ function loadPrefs(): { status: AskStatus | null; cx: CxFilter } {
   }
 }
 
-/** Every Ask on the flow, grouped by contention (same membership as the organizer). */
+/** Every Ask on the flow, grouped by contention (contention membership: see README). */
 export function CrossfirePanel({ editor, onClose }: { editor: FlowEditor; onClose: () => void }) {
   const doc = editor.doc;
   useYThrottled(nodesMap(doc), 150);
