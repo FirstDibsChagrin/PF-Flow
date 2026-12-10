@@ -9,9 +9,6 @@ import { useY } from '../lib/yhooks';
 import { cls, modKey } from '../lib/util';
 import { CALL_LABEL, CALL_STATUSES, callNote, type CallStatus } from '../lib/evidence';
 import { ASK_LABEL, ASK_STATUSES, CX_SHORT, CX_TAGS, askText, type AskStatus, type AskCx } from '../lib/ask';
-import { contColor, contentionOf } from '../lib/contentionDoc';
-import { defaultContentionName } from '../lib/contentions';
-import { promptDialog, toast } from './ui';
 import { YTextInput } from './RoundInfo';
 import { Icon, Menu, MenuItem, MenuSep } from './ui';
 
@@ -158,33 +155,12 @@ const NodeView = memo(function NodeView({ id, level, ctx }: { id: string; level:
   useY(n);
   const kids = n?.get('children') as Y.Array<string> | undefined;
   useY(kids);
-  const contKey = useStore(ctx.editor.contCells, (c) => (c[id] ? `${c[id].number}\u0001${c[id].name}\u0001${c[id].firstRow ? 1 : 0}` : ''));
   if (!n || level >= ctx.columns.length) return null;
   const width = ctx.widths[level];
   const childIds = liveChildren(doc, id);
   const empty = !!n.get('empty');
-  const [cNum, cName, cFirst] = contKey ? contKey.split('\u0001') : [];
-  const cColor = contKey ? contColor(Number(cNum)) : '';
   return (
-    <div
-      className={cls('relative flex items-start', contKey && cFirst !== '1' && 'cont-divider')}
-      style={contKey ? ({ ['--cc' as any]: cColor } as React.CSSProperties) : undefined}
-      data-cont={contKey ? cNum : undefined}
-    >
-      {contKey && (
-        <button
-          className="cont-label"
-          title={`Contention ${cNum}${cName ? `: ${cName}` : ''}. Click to rename.`}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            void renameContention(ctx.editor, id);
-          }}
-          data-testid="cont-label"
-        >
-          C{cNum}
-          {cName && <span className="cont-label-name">{cName}</span>}
-        </button>
-      )}
+    <div className="flex items-start">
       {empty && width > 0 && !ctx.editor.readOnly ? (
         <Slot width={width} label="+ add" title="Click to write in this column" onClick={() => ctx.editor.fillPlaceholder(id)} testid={'fill-' + level} />
       ) : (
@@ -382,11 +358,6 @@ function Cell({ id, n, level, ctx }: { id: string; n: Y.Map<any>; level: number;
     if (mod && !e.shiftKey && k.toLowerCase() === 'e') return done(), void editor.extend(id);
     if (mod && !e.shiftKey && k.toLowerCase() === 'b') return done(), editor.toggle(id, 'bold');
     if (mod && e.shiftKey && k.toLowerCase() === 'x') return done(), editor.toggle(id, 'crossed');
-    if (e.altKey && !mod && !e.shiftKey && e.nativeEvent.code === 'Digit5') {
-      done();
-      void markContention(editor, id);
-      return;
-    }
     if (e.altKey && !mod && e.nativeEvent.code === 'Digit6') {
       done();
       if (e.shiftKey) editor.cycleAsk(id);
@@ -598,19 +569,6 @@ function CellMenu({ ctx, x, y, id, onClose }: { ctx: Ctx; x: number; y: number; 
         </MenuItem>
       )}
       <MenuSep />
-      {contentionOf(editor.doc, id) === null ? (
-        <MenuItem onClick={run(() => void markContention(editor, id))} hint={`${A}5`}>
-          <span className={editor.startsRow(id) ? '' : 'opacity-50'}>Mark as contention…</span>
-        </MenuItem>
-      ) : (
-        <>
-          <MenuItem onClick={run(() => void renameContention(editor, id))}>Rename contention…</MenuItem>
-          <MenuItem onClick={run(() => editor.setContention(id, null))} hint={`${A}5`}>
-            Remove contention
-          </MenuItem>
-        </>
-      )}
-      <MenuSep />
       <MenuItem onClick={run(() => editor.addChild(id))} hint="⇧↵">
         Add response
       </MenuItem>
@@ -690,25 +648,6 @@ function CallPopover({ editor, id, x, y, onClose }: { editor: FlowEditor; id: st
       </div>
     </Menu>
   );
-}
-
-/** Mark a cell as a contention (asking for its name, prefilled from the cell's text). */
-export async function markContention(editor: FlowEditor, id: string) {
-  if (contentionOf(editor.doc, id) !== null) return editor.setContention(id, null); // Alt+5 again removes it
-  if (!editor.startsRow(id)) {
-    toast('A contention starts on a cell that begins a row: a top-level argument, or a second (or later) response.');
-    return;
-  }
-  const n = getNode(editor.doc, id);
-  const name = await promptDialog('Mark as contention', defaultContentionName(String(n?.get('text') ?? '')), 'Mark contention', 'Name, e.g. Economy');
-  if (name === null) return;
-  editor.setContention(id, name);
-}
-export async function renameContention(editor: FlowEditor, id: string) {
-  const cur = contentionOf(editor.doc, id);
-  if (cur === null) return;
-  const name = await promptDialog('Rename contention', cur, 'Rename');
-  if (name !== null) editor.setContention(id, name);
 }
 
 /** Popover from a cell's Ask badge: status, crossfire, the question and their answer. */

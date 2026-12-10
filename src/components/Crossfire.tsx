@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import type { FlowEditor } from '../lib/editor';
 import { ASK_LABEL, ASK_STATUSES, CX_SHORT, CX_TAGS, type AskCx, type AskStatus } from '../lib/ask';
-import { groupTitle, type Group } from '../lib/contentions';
-import { analyzeFlow, contColor } from '../lib/contentionDoc';
-import { getNode, meta, nodesMap, sheetsMap } from '../lib/model';
+import { getNode, liveChildren, meta, nodesMap, rootOf, sheetsMap } from '../lib/model';
 import { useY, useYThrottled } from '../lib/yhooks';
 import { cls } from '../lib/util';
 import { DockFrame } from './Dock';
@@ -19,7 +17,19 @@ function loadPrefs(): { status: AskStatus | null; cx: CxFilter } {
   }
 }
 
-/** Every Ask on the flow, grouped by contention (contention membership: see README). */
+/** Asked cells of a tab, in grid order (top to bottom, left to right within a row). */
+function asksInSheet(editor: FlowEditor, sheet: string): string[] {
+  const d = editor.doc;
+  const out: string[] = [];
+  const walk = (id: string) => {
+    if (getNode(d, id)?.get('ask')) out.push(id);
+    for (const c of liveChildren(d, id)) walk(c);
+  };
+  for (const r of liveChildren(d, rootOf(sheet))) walk(r);
+  return out;
+}
+
+/** Every Ask on the flow, grouped by tab. */
 export function CrossfirePanel({ editor, onClose }: { editor: FlowEditor; onClose: () => void }) {
   const doc = editor.doc;
   useYThrottled(nodesMap(doc), 150);
@@ -35,22 +45,21 @@ export function CrossfirePanel({ editor, onClose }: { editor: FlowEditor; onClos
   };
   const [open, setOpen] = useState<string | null>(null);
 
-  const groups: { g: Group; ids: string[] }[] = [];
+  const groups: { sheet: string; name: string; kind: string; ids: string[] }[] = [];
   let anyAsk = false;
-  for (const a of analyzeFlow(editor)) {
-    for (const g of a.groups) {
-      const ids = g.cellIds.filter((id) => {
-        const n = getNode(doc, id);
-        const st = n?.get('ask') as AskStatus | undefined;
-        if (!st) return false;
-        anyAsk = true;
-        const cx = (n!.get('askCx') as AskCx | undefined) ?? null;
-        if (prefs.status && st !== prefs.status) return false;
-        if (prefs.cx === 'none' ? cx !== null : prefs.cx && cx !== prefs.cx) return false;
-        return true;
-      });
-      if (ids.length) groups.push({ g, ids });
-    }
+  for (const sheet of editor.sheets()) {
+    const all = asksInSheet(editor, sheet);
+    if (all.length) anyAsk = true;
+    const ids = all.filter((id) => {
+      const n = getNode(doc, id)!;
+      const st = n.get('ask') as AskStatus;
+      const cx = (n.get('askCx') as AskCx | undefined) ?? null;
+      if (prefs.status && st !== prefs.status) return false;
+      if (prefs.cx === 'none' ? cx !== null : prefs.cx && cx !== prefs.cx) return false;
+      return true;
+    });
+    const s = sheetsMap(doc).get(sheet);
+    if (ids.length) groups.push({ sheet, name: s?.get('name') ?? 'Tab', kind: s?.get('kind') ?? 'extra', ids });
   }
 
   const pill = (active: boolean, extra?: string) => cls('rounded-full border px-2.5 py-0.5 text-[12px]', active ? 'font-semibold' : 't2 bd hover:bg-[var(--hover-bg)]', active && extra);
@@ -98,12 +107,10 @@ export function CrossfirePanel({ editor, onClose }: { editor: FlowEditor; onClos
             )}
           </div>
         )}
-        {groups.map(({ g, ids }) => (
-          <section key={g.id} className="mb-2" data-testid="cx-group">
-            <div className="flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide">
-              {g.kind === 'contention' && <span className="h-2.5 w-1 rounded-full" style={{ background: contColor(g.number) }} />}
-              <span style={{ color: g.side === 'aff' ? 'var(--aff)' : g.side === 'con' ? 'var(--con)' : undefined }}>{groupTitle(g)}</span>
-              <span className="t3 font-normal normal-case">· {g.sheetName} tab</span>
+        {groups.map(({ sheet, name, kind, ids }) => (
+          <section key={sheet} className="mb-2" data-testid="cx-group">
+            <div className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide" style={{ color: kind === 'aff' ? 'var(--aff)' : kind === 'con' ? 'var(--con)' : 'var(--text-3)' }}>
+              {name}
             </div>
             {ids.map((id) => (
               <AskRow key={id} editor={editor} id={id} open={open === id} onToggle={() => setOpen(open === id ? null : id)} />

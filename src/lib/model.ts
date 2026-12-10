@@ -253,8 +253,6 @@ export function copySheetCells(src: Y.Doc, srcSheet: string, dst: Y.Doc, dstShee
     const id = newId();
     const extra: Record<string, any> = {};
     for (const k of ['mark', 'bold', 'crossed', 'empty', 'ext']) if (n.get(k)) extra[k] = n.get(k);
-    // contention markers carry into templates (and from them into new flows)
-    if (typeof n.get('cont') === 'string') extra.cont = n.get('cont');
     // evidence calls belong to one round: kept for snapshots/restore/duplicate, never for templates
     if (includeCalls && n.get('call')) {
       extra.call = n.get('call');

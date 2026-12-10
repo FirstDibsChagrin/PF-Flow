@@ -25,7 +25,6 @@ import { PreviewView, previewStore } from './History';
 import { ActivityRecorder, AUTO_SNAPSHOT_MS, flushPendingSnapshots, lastSnapshotAt, saveSnapshot, type RestoreNotice } from '../lib/history';
 import { partnerColor, settings } from '../lib/settings';
 import { clientKey } from '../lib/sync';
-import { analyzeFlow, contentionCells } from '../lib/contentionDoc';
 import { chatArray, chatCellIndex, hasUnread } from '../lib/chat';
 import { ensureRoundFields, isJudging } from '../lib/round';
 import { useSettings } from '../lib/settings';
@@ -171,30 +170,6 @@ function FlowView({ editor, kind }: { editor: FlowEditor; kind: 'flow' | 'templa
   }, [sync]);
   const dockDots = useDockDots(editor);
 
-  // contention labels on the grid: derived from marker positions, recomputed as the flow changes
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let last = '';
-    const run = () => {
-      timer = null;
-      const cells = contentionCells(analyzeFlow(editor));
-      const key = JSON.stringify(cells);
-      if (key !== last) {
-        last = key;
-        editor.contCells.set(cells);
-      }
-    };
-    const schedule = () => {
-      if (!timer) timer = setTimeout(run, 150);
-    };
-    run();
-    const watched = [doc.getMap('nodes'), doc.getMap('sheets'), doc.getMap('meta')];
-    watched.forEach((t) => t.observeDeep(schedule));
-    return () => {
-      watched.forEach((t) => t.unobserveDeep(schedule));
-      if (timer) clearTimeout(timer);
-    };
-  }, [doc]);
   const preview = useStore(previewStore);
 
   // activity log + automatic versions (~every 5 min while edits are happening)

@@ -4,8 +4,6 @@ import { Store } from './store';
 import { LOCAL, PROVISIONAL, type DocSync } from './sync';
 import { cycleCall, setCall, toggleCall, type CallStatus } from './evidence';
 import { cycleAsk, setAsk, setAskCx, toggleAsk, type AskCx, type AskStatus } from './ask';
-import { setContention } from './contentionDoc';
-import type { ContCellInfo } from './contentionDoc';
 import {
   childrenOf,
   deleteCell,
@@ -47,8 +45,6 @@ export class FlowEditor {
   lastCell = new Store<string | null>(null);
   /** chat: cell id -> attached message ids (set up by the flow page) */
   chatCells = new Store<Record<string, string[]>>({});
-  /** contention labels for the grid: marker cell id -> number/name (kept fresh by the flow page) */
-  contCells = new Store<Record<string, ContCellInfo>>({});
   /** Ask popover anchored next to a cell's badge */
   askPopover = new Store<{ id: string; x: number; y: number } | null>(null);
   /** evidence-call popover anchored next to a cell's badge */
@@ -461,27 +457,6 @@ export class FlowEditor {
   setAskCx(id: string, cx: AskCx | null) {
     this.step(() => setAskCx(this.doc, id, cx));
   }
-  setContention(id: string, name: string | null) {
-    this.step(() => setContention(this.doc, id, name));
-  }
-
-  /**
-   * Does this cell start a visual row? True for a top-level cell, for any response that isn't the
-   * first one (it begins a new row), and for the first real cell after blank placeholder columns.
-   * A first response shares its parent's row, so it doesn't.
-   */
-  startsRow(id: string): boolean {
-    let x = id;
-    for (let i = 0; i < 50; i++) {
-      const p = this.parentOf(x);
-      if (!p || p.startsWith(ROOT)) return true;
-      if (liveChildren(this.doc, p)[0] !== x) return true;
-      if (!getNode(this.doc, p)?.get('empty')) return false;
-      x = p;
-    }
-    return false;
-  }
-
   setMark(id: string, mark: Mark | null) {
     const n = getNode(this.doc, id);
     if (!n) return;

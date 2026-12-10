@@ -107,13 +107,8 @@ npm run preview              # http://localhost:4173
   * Each argument and each response gets chips for Rebuttal, Summary and Final Focus. Green = marked Extended. Grey = written but not marked. Dashed = missing. Struck through = not applicable on that tab. Red **!** = a gap (extended earlier, not here).
   * By default it lists arguments extended at least once (or whose responses were). **Show all** adds the rest.
   * Click an argument or a chip to jump to that cell. The **Covered: Sum / FF** boxes and the short **note** are a checklist that syncs live.
-* **Contentions** (right-click the first cell of an argument → **Mark as contention…**, or Alt+5): names an argument so the Crossfire asks panel can group by it.
-  * The name starts as the cell's text (trimmed, cut at about 40 characters) and you can edit it before confirming. Rename later from the right-click menu or by clicking the colored label.
-  * Contentions are numbered C1, C2… in grid order per tab. The number comes from where the marker sits on the grid, so it only changes if you add or remove one above it.
-  * On the grid: a colored **C1 name** label on the contention's first row and a thin line above where it starts. Coexists with every other mark.
-  * **Remove contention** (menu, or Alt+5 again) merges its rows into the group above. Contentions carry into templates.
 * **Ask in crossfire** (right-click → **Ask in crossfire**, or Alt+6): flags a cell as something to ask. A **?** badge appears on the cell; click it for the question, their answer, status (To ask → Asked → Answered, also Alt+Shift+6) and an optional First / Second / Grand crossfire tag. Coexists with every other mark. Asks don't carry into templates.
-  * **Crossfire asks** panel (Alt+X): every ask on every tab, grouped by contention, filterable by status and crossfire. Click one to jump to the cell; **Edit** changes its fields right there.
+  * **Crossfire asks** panel (Alt+X): every ask on every tab, grouped by tab, filterable by status and crossfire. Click one to jump to the cell; **Edit** changes its fields right there.
 * **Topic:** Round info has a Topic, picked from topics you've used before or added with "+ New topic…". A new flow starts with your most recent round's topic. Topic is also a dashboard filter chip and part of search.
 * **Judging a round:** in **New flow**, choose **Judging** instead of Debating. You get the same grid, tabs, timers, tracker, evidence calls and history, with these differences:
   * **Judge info** (ⓘ button / Alt+I) replaces Round info. It has topic, tournament, round, both teams (school / team code), all four speakers with their points, speaking order, and the winner.
@@ -167,7 +162,6 @@ npm run preview              # http://localhost:4173
 | Alt+0 | Clear mark |
 | Alt+4 | Call evidence on / off (independent of the other marks) |
 | Alt+Shift+4 | Evidence status: To call → Called → Checked |
-| Alt+5 | Mark as contention / remove (first cell of a row) |
 | Alt+6 | Ask in crossfire on / off |
 | Alt+Shift+6 | Ask status: To ask → Asked → Answered |
 | Right-click | Cell menu |
@@ -230,20 +224,9 @@ The tracker only reads the Extended and Dropped marks plus row alignment. The ru
 5. **Gap** = a speech that isn't extended after an earlier speech that was (Rebuttal → Summary → Final Focus).
 6. **Dropped** cells never count. Dropped arguments and responses aren't listed.
 
-## How contention membership works
-
-Derived live from the grid, never stored (unit-tested in `src/lib/contentions.test.ts`):
-
-1. **Rows** are the grid's visual rows, top to bottom. A cell's row is the row it starts on (a cell with several responses spans several rows; it starts on the first).
-2. A contention **covers its marker's row and every row below it, across all columns of that tab, until the next marker**. A cell belongs to the contention that covers the row it starts on.
-3. Rows above the first marker are that tab's **Unsorted** group (only shown if they hold text).
-4. Only a cell that **starts a row** can be marked: a top-level argument, a second/third… response, or the first written cell after blank placeholders. A first response shares its parent's row, so it can't start a contention of its own (the menu item is dimmed and Alt+5 explains why).
-5. **A marker on a response in a later column** (e.g. a new argument started in Rebuttal under an existing one) starts at that cell's row. Cells to its left that start on an earlier row stay in the group above; an argument cell to its left that starts on the same row joins the new contention. If two markers land on the same row, the leftmost one wins and the other is ignored.
-6. **Side:** on the Aff / Con tabs, the tab's team. On extra tabs, the side of the marked cell's column.
-
 ## Where data lives
 
-* Flows (cells, tabs, Round info, chat, extensions, tracker checkboxes, contention markers, asks, activity log) are one shared document per flow code: live sync over Supabase Realtime, saved in Postgres, and cached on each device for offline use.
+* Flows (cells, tabs, Round info, chat, extensions, tracker checkboxes, asks, activity log) are one shared document per flow code: live sync over Supabase Realtime, saved in Postgres, and cached on each device for offline use.
 * Versions are rows in `flow_snapshots`, reachable only with the flow's code.
 * **Your dashboard and templates are per person, not shared with your partner.** They live under your private home code (Settings → "Your dashboard on another device"). Your partner sees a flow only after joining it by its code, and never sees your templates.
 * Per-device settings (theme, font sizes, column widths, name, cursor color) stay in the browser.
