@@ -3,6 +3,9 @@ import * as Y from 'yjs';
 import { Store } from './store';
 import { LOCAL, PROVISIONAL, type DocSync } from './sync';
 import { cycleCall, setCall, toggleCall, type CallStatus } from './evidence';
+import { cycleAsk, setAsk, setAskCx, toggleAsk, type AskCx, type AskStatus } from './ask';
+import { setContention } from './organizer';
+import type { ContCellInfo } from './organizer';
 import {
   childrenOf,
   deleteCell,
@@ -30,7 +33,7 @@ export interface Focus {
   node: string | null;
 }
 
-export type DockPanel = 'round' | 'notes' | 'tracker' | 'evidence' | 'chat' | 'ext' | 'history';
+export type DockPanel = 'round' | 'notes' | 'org' | 'cx' | 'tracker' | 'evidence' | 'chat' | 'ext' | 'history';
 
 export class FlowEditor {
   doc: Y.Doc;
@@ -44,6 +47,12 @@ export class FlowEditor {
   lastCell = new Store<string | null>(null);
   /** chat: cell id -> attached message ids (set up by the flow page) */
   chatCells = new Store<Record<string, string[]>>({});
+  /** contention labels for the grid: marker cell id -> number/name (kept fresh by the flow page) */
+  contCells = new Store<Record<string, ContCellInfo>>({});
+  /** Ask popover anchored next to a cell's badge */
+  askPopover = new Store<{ id: string; x: number; y: number } | null>(null);
+  /** organizer: item to open/scroll to when the panel opens */
+  orgTarget = new Store<string | null>(null);
   /** evidence-call popover anchored next to a cell's badge */
   callPopover = new Store<{ id: string; x: number; y: number } | null>(null);
   /** chat: message to scroll to / highlight when the chat panel opens */
@@ -57,7 +66,7 @@ export class FlowEditor {
   constructor(public sync: DocSync, public room: string, public id: string) {
     this.doc = sync.doc;
     this.undo = new Y.UndoManager(
-      [this.doc.getMap('nodes'), this.doc.getMap('sheets'), this.doc.getArray('sheetOrder'), this.doc.getMap('meta')],
+      [this.doc.getMap('nodes'), this.doc.getMap('sheets'), this.doc.getArray('sheetOrder'), this.doc.getMap('meta'), this.doc.getMap('org')],
       { trackedOrigins: new Set([LOCAL]), captureTimeout: 600 },
     );
     this.undo.on('stack-item-added', (e: any) => {
@@ -440,6 +449,39 @@ export class FlowEditor {
   }
   setCall(id: string, status: CallStatus | null) {
     this.step(() => setCall(this.doc, id, status));
+  }
+
+  toggleAsk(id: string) {
+    this.step(() => toggleAsk(this.doc, id));
+  }
+  cycleAsk(id: string) {
+    this.step(() => cycleAsk(this.doc, id));
+  }
+  setAsk(id: string, status: AskStatus | null) {
+    this.step(() => setAsk(this.doc, id, status));
+  }
+  setAskCx(id: string, cx: AskCx | null) {
+    this.step(() => setAskCx(this.doc, id, cx));
+  }
+  setContention(id: string, name: string | null) {
+    this.step(() => setContention(this.doc, id, name));
+  }
+
+  /**
+   * Does this cell start a visual row? True for a top-level cell, for any response that isn't the
+   * first one (it begins a new row), and for the first real cell after blank placeholder columns.
+   * A first response shares its parent's row, so it doesn't.
+   */
+  startsRow(id: string): boolean {
+    let x = id;
+    for (let i = 0; i < 50; i++) {
+      const p = this.parentOf(x);
+      if (!p || p.startsWith(ROOT)) return true;
+      if (liveChildren(this.doc, p)[0] !== x) return true;
+      if (!getNode(this.doc, p)?.get('empty')) return false;
+      x = p;
+    }
+    return false;
   }
 
   setMark(id: string, mark: Mark | null) {

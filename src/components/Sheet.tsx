@@ -8,6 +8,10 @@ import type { PresenceState } from '../lib/sync';
 import { useY } from '../lib/yhooks';
 import { cls, modKey } from '../lib/util';
 import { CALL_LABEL, CALL_STATUSES, callNote, type CallStatus } from '../lib/evidence';
+import { ASK_LABEL, ASK_STATUSES, CX_SHORT, CX_TAGS, askText, type AskStatus, type AskCx } from '../lib/ask';
+import { contColor, contentionOf } from '../lib/organizer';
+import { defaultContentionName } from '../lib/contentions';
+import { promptDialog, toast } from './ui';
 import { YTextInput } from './RoundInfo';
 import { Icon, Menu, MenuItem, MenuSep } from './ui';
 
@@ -35,8 +39,15 @@ export function Sheet({ editor, sheet, presence }: { editor: FlowEditor; sheet: 
   const [menuStore] = useState(() => new Store<{ x: number; y: number; id: string } | null>(null));
   const menu = useStore(menuStore);
   const pop = useStore(editor.callPopover);
-  // the evidence popover belongs to this tab: close it when the tab changes or unmounts
-  useEffect(() => () => editor.callPopover.set(null), [editor]);
+  const askPop = useStore(editor.askPopover);
+  // the evidence / ask popovers belong to this tab: close them when the tab changes or unmounts
+  useEffect(
+    () => () => {
+      editor.callPopover.set(null);
+      editor.askPopover.set(null);
+    },
+    [editor],
+  );
 
   if (!sheetMap) return null;
   const columns = editor.columns(sheet);
@@ -100,6 +111,7 @@ export function Sheet({ editor, sheet, presence }: { editor: FlowEditor; sheet: 
       </div>
       {menu && <CellMenu ctx={ctx} {...menu} onClose={() => menuStore.set(null)} />}
       {pop && getNode(doc, pop.id)?.get('call') && <CallPopover editor={editor} {...pop} onClose={() => editor.callPopover.set(null)} />}
+      {askPop && getNode(doc, askPop.id)?.get('ask') && <AskPopover editor={editor} {...askPop} onClose={() => editor.askPopover.set(null)} />}
     </div>
   );
 }
@@ -146,12 +158,34 @@ const NodeView = memo(function NodeView({ id, level, ctx }: { id: string; level:
   useY(n);
   const kids = n?.get('children') as Y.Array<string> | undefined;
   useY(kids);
+  const contKey = useStore(ctx.editor.contCells, (c) => (c[id] ? `${c[id].number}\u0001${c[id].name}\u0001${c[id].firstRow ? 1 : 0}` : ''));
   if (!n || level >= ctx.columns.length) return null;
   const width = ctx.widths[level];
   const childIds = liveChildren(doc, id);
   const empty = !!n.get('empty');
+  const [cNum, cName, cFirst] = contKey ? contKey.split('\u0001') : [];
+  const cColor = contKey ? contColor(Number(cNum)) : '';
   return (
-    <div className="flex items-start">
+    <div
+      className={cls('relative flex items-start', contKey && cFirst !== '1' && 'cont-divider')}
+      style={contKey ? ({ ['--cc' as any]: cColor } as React.CSSProperties) : undefined}
+      data-cont={contKey ? cNum : undefined}
+    >
+      {contKey && (
+        <button
+          className="cont-label"
+          title={`Contention ${cNum}${cName ? `: ${cName}` : ''}. Click to open it in the speech organizer.`}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            ctx.editor.orgTarget.set(`c:${id}`);
+            ctx.editor.dock.set('org');
+          }}
+          data-testid="cont-label"
+        >
+          C{cNum}
+          {cName && <span className="cont-label-name">{cName}</span>}
+        </button>
+      )}
       {empty && width > 0 && !ctx.editor.readOnly ? (
         <Slot width={width} label="+ add" title="Click to write in this column" onClick={() => ctx.editor.fillPlaceholder(id)} testid={'fill-' + level} />
       ) : (
@@ -240,6 +274,7 @@ function Cell({ id, n, level, ctx }: { id: string; n: Y.Map<any>; level: number;
   const chatIds = useStore(editor.chatCells, (c) => (c[id] ? c[id].join(',') : ''));
   const flashing = useStore(editor.flash, (f) => f === id);
   const call = n.get('call') as CallStatus | undefined;
+  const ask = n.get('ask') as AskStatus | undefined;
 
   const autosize = () => {
     const ta = ref.current;
@@ -348,6 +383,17 @@ function Cell({ id, n, level, ctx }: { id: string; n: Y.Map<any>; level: number;
     if (mod && !e.shiftKey && k.toLowerCase() === 'e') return done(), void editor.extend(id);
     if (mod && !e.shiftKey && k.toLowerCase() === 'b') return done(), editor.toggle(id, 'bold');
     if (mod && e.shiftKey && k.toLowerCase() === 'x') return done(), editor.toggle(id, 'crossed');
+    if (e.altKey && !mod && !e.shiftKey && e.nativeEvent.code === 'Digit5') {
+      done();
+      void markContention(editor, id);
+      return;
+    }
+    if (e.altKey && !mod && e.nativeEvent.code === 'Digit6') {
+      done();
+      if (e.shiftKey) editor.cycleAsk(id);
+      else editor.toggleAsk(id);
+      return;
+    }
     if (e.altKey && !mod && e.nativeEvent.code === 'Digit4') {
       done();
       if (e.shiftKey) editor.cycleCall(id);
@@ -445,6 +491,23 @@ function Cell({ id, n, level, ctx }: { id: string; n: Y.Map<any>; level: number;
           <Icon.pin />
         </button>
       )}
+      {ask && (
+        <button
+          className={cls('ask-badge', `ask-${ask}`)}
+          title={`Ask in crossfire: ${ASK_LABEL[ask]}${askText(doc, id, 'askNote')?.length ? ` — ${askText(doc, id, 'askNote')}` : ''} (click for question, answer and status)`}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (ro) return;
+            const r = e.currentTarget.getBoundingClientRect();
+            editor.askPopover.set({ id, x: r.left, y: r.bottom + 6 });
+          }}
+          data-testid="ask-badge"
+          data-status={ask}
+        >
+          ?
+        </button>
+      )}
       {call && (
         <button
           className={cls('call-badge', `call-${call}`)}
@@ -519,6 +582,34 @@ function CellMenu({ ctx, x, y, id, onClose }: { ctx: Ctx; x: number; y: number; 
         >
           Evidence status & note…
         </MenuItem>
+      )}
+      <MenuItem onClick={run(() => editor.toggleAsk(id))} hint={`${A}6`} active={!!n.get('ask')}>
+        <span className="font-bold text-[var(--ask)]">?</span>
+        Ask in crossfire
+      </MenuItem>
+      {n.get('ask') && (
+        <MenuItem
+          onClick={run(() => {
+            const el = document.querySelector(`[data-cell="${id}"] [data-testid=ask-badge]`)?.getBoundingClientRect();
+            editor.askPopover.set({ id, x: el?.left ?? x, y: (el?.bottom ?? y) + 6 });
+          })}
+          hint={`${A}⇧6 cycles`}
+        >
+          Question, answer & status…
+        </MenuItem>
+      )}
+      <MenuSep />
+      {contentionOf(editor.doc, id) === null ? (
+        <MenuItem onClick={run(() => void markContention(editor, id))} hint={`${A}5`}>
+          <span className={editor.startsRow(id) ? '' : 'opacity-50'}>Mark as contention…</span>
+        </MenuItem>
+      ) : (
+        <>
+          <MenuItem onClick={run(() => void renameContention(editor, id))}>Rename contention…</MenuItem>
+          <MenuItem onClick={run(() => editor.setContention(id, null))} hint={`${A}5`}>
+            Remove contention
+          </MenuItem>
+        </>
       )}
       <MenuSep />
       <MenuItem onClick={run(() => editor.addChild(id))} hint="⇧↵">
@@ -599,5 +690,97 @@ function CallPopover({ editor, id, x, y, onClose }: { editor: FlowEditor; id: st
         </div>
       </div>
     </Menu>
+  );
+}
+
+/** Mark a cell as a contention (asking for its name, prefilled from the cell's text). */
+export async function markContention(editor: FlowEditor, id: string) {
+  if (contentionOf(editor.doc, id) !== null) return editor.setContention(id, null); // Alt+5 again removes it
+  if (!editor.startsRow(id)) {
+    toast('A contention starts on a cell that begins a row: a top-level argument, or a second (or later) response.');
+    return;
+  }
+  const n = getNode(editor.doc, id);
+  const name = await promptDialog('Mark as contention', defaultContentionName(String(n?.get('text') ?? '')), 'Mark contention', 'Name, e.g. Economy');
+  if (name === null) return;
+  editor.setContention(id, name);
+}
+export async function renameContention(editor: FlowEditor, id: string) {
+  const cur = contentionOf(editor.doc, id);
+  if (cur === null) return;
+  const name = await promptDialog('Rename contention', cur, 'Rename');
+  if (name !== null) editor.setContention(id, name);
+}
+
+/** Popover from a cell's Ask badge: status, crossfire, the question and their answer. */
+export function AskPopover({ editor, id, x, y, onClose }: { editor: FlowEditor; id: string; x: number; y: number; onClose: () => void }) {
+  return (
+    <Menu x={x} y={y} onClose={onClose}>
+      <div className="w-[320px] p-1.5" data-testid="ask-popover">
+        <div className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold">
+          <span className="font-bold text-[var(--ask)]">?</span>
+          Ask in crossfire
+        </div>
+        <AskEditor editor={editor} id={id} autoFocus onEnter={onClose} />
+        <div className="mt-2 flex justify-between">
+          <button className="btn !px-1.5 !py-0.5 text-[12px] text-red-500" onClick={() => (editor.setAsk(id, null), onClose())} data-testid="ask-remove">
+            Remove ask
+          </button>
+          <span className="t3 self-center text-[11px]">Enter to close</span>
+        </div>
+      </div>
+    </Menu>
+  );
+}
+
+/** Status / crossfire / question / answer editors (used by the popover and the Crossfire panel). */
+export function AskEditor({ editor, id, autoFocus, onEnter, compact }: { editor: FlowEditor; id: string; autoFocus?: boolean; onEnter?: () => void; compact?: boolean }) {
+  const doc = editor.doc;
+  const n = getNode(doc, id);
+  useY(n);
+  if (!n) return null;
+  const status = n.get('ask') as AskStatus;
+  const cx = (n.get('askCx') as AskCx) ?? null;
+  const note = askText(doc, id, 'askNote');
+  const answer = askText(doc, id, 'askAnswer');
+  const enter = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && onEnter) {
+      e.preventDefault();
+      onEnter();
+    }
+  };
+  return (
+    <div className="space-y-1.5">
+      <div className="flex gap-1.5">
+        <div className="flex flex-1 rounded-lg border bd p-0.5 text-[11.5px] font-medium">
+          {ASK_STATUSES.map((s) => (
+            <button
+              key={s}
+              className={cls('flex-1 rounded-md px-1.5 py-0.5 transition-colors', status === s ? `ask-pill ask-${s}` : 't2 hover:bg-[var(--hover-bg)]')}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => editor.setAsk(id, s)}
+              data-testid={`ask-set-${s}`}
+            >
+              {ASK_LABEL[s]}
+            </button>
+          ))}
+        </div>
+        <div className="flex rounded-lg border bd p-0.5 text-[11.5px] font-medium" title="Which crossfire">
+          {CX_TAGS.map((c) => (
+            <button
+              key={c}
+              className={cls('rounded-md px-1.5 py-0.5', cx === c ? 'bg-[var(--panel-2)] font-semibold' : 't2 hover:bg-[var(--hover-bg)]')}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => editor.setAskCx(id, cx === c ? null : c)}
+              data-testid={`ask-cx-${c}`}
+            >
+              {CX_SHORT[c]}
+            </button>
+          ))}
+        </div>
+      </div>
+      {note && <YTextInput doc={doc} ytext={note} placeholder="The question to ask" className={cls('input !py-1.5', compact ? 'text-[12px]' : 'text-[12.5px]')} testid="ask-note" autoFocus={autoFocus} onKeyDown={enter} />}
+      {answer && <YTextInput doc={doc} ytext={answer} placeholder="Their answer (concession?)" className={cls('input !py-1.5', compact ? 'text-[12px]' : 'text-[12.5px]')} testid="ask-answer" onKeyDown={enter} />}
+    </div>
   );
 }

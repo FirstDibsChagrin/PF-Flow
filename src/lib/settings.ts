@@ -12,6 +12,8 @@ export interface LocalSettings {
   readFontSize: number; // extensions reading mode
   notifyPresence: boolean; // toast when my partner joins/leaves
   presenceSound: boolean; // soft sound with those toasts
+  orgFontSize: number; // speech organizer condensed view
+  orgHideDropped: boolean;
 }
 
 export const USER_COLORS = ['#6366f1', '#f59e0b', '#10b981', '#ec4899', '#0ea5e9', '#ef4444'];
@@ -29,6 +31,8 @@ function load(): LocalSettings {
     readFontSize: 24,
     notifyPresence: true,
     presenceSound: false,
+    orgFontSize: 17,
+    orgHideDropped: false,
   };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || '{}');

@@ -28,6 +28,9 @@
   --turn: #7c3aed;
   --turn-bg: rgba(124, 58, 237, 0.11);
   --call: #d97706;
+  --ask: #0284c7;
+  --ask-asked: #7c3aed;
+  --ask-answered: #059669;
   --call-called: #2563eb;
   --call-checked: #059669;
   color-scheme: light;
@@ -57,6 +60,9 @@
   --turn: #a78bfa;
   --turn-bg: rgba(167, 139, 250, 0.15);
   --call: #fbbf24;
+  --ask: #38bdf8;
+  --ask-asked: #a78bfa;
+  --ask-answered: #34d399;
   --call-called: #60a5fa;
   --call-checked: #34d399;
   color-scheme: dark;
@@ -456,4 +462,76 @@ button.trk-chip:not(:disabled):hover {
 .avatar-unknown {
   filter: grayscale(0.6);
   opacity: 0.5;
+}
+
+/* contention markers: a divider above the contention's first row + a label sitting on it */
+.cont-divider {
+  box-shadow: inset 0 2px 0 0 color-mix(in srgb, var(--cc) 70%, transparent);
+}
+.cont-label {
+  position: absolute;
+  top: -8px;
+  left: 6px;
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 220px;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  color: #fff;
+  background: var(--cc);
+  box-shadow: 0 0 0 2px var(--bg);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dark .cont-label {
+  color: #0f1115;
+}
+.cont-label-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  opacity: 0.92;
+}
+
+/* "Ask" badge: bottom-left corner of the cell (the evidence badge has the top-left) */
+.ask-badge {
+  position: absolute;
+  bottom: -5px;
+  left: -5px;
+  z-index: 6;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--panel);
+  cursor: pointer;
+}
+.ask-badge.ask-toask,
+.ask-pill.ask-toask {
+  background: var(--ask);
+  color: #fff;
+}
+.ask-badge.ask-asked,
+.ask-pill.ask-asked {
+  background: var(--ask-asked);
+  color: #fff;
+}
+.ask-badge.ask-answered,
+.ask-pill.ask-answered {
+  background: var(--ask-answered);
+  color: #fff;
+}
+.dark .ask-badge,
+.dark .ask-pill {
+  color: #0f1115 !important;
 }

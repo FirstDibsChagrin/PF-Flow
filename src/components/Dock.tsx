@@ -17,6 +17,8 @@ export interface DockItem {
 export const DOCK_ITEMS: DockItem[] = [
   { id: 'round', label: 'Round info', key: 'I', icon: Icon.info, flowOnly: true },
   { id: 'notes', label: 'Notes & feedback', key: 'J', icon: Icon.edit, flowOnly: true, judgeOnly: true },
+  { id: 'org', label: 'Speech organizer', key: 'O', icon: Icon.list, flowOnly: true, debateOnly: true },
+  { id: 'cx', label: 'Crossfire asks', key: 'X', icon: Icon.question, flowOnly: true, debateOnly: true },
   { id: 'tracker', label: 'Drop/extend tracker', key: 'T', icon: Icon.tracker, flowOnly: true },
   { id: 'evidence', label: 'Evidence calls', key: 'V', icon: () => <Icon.card />, flowOnly: true },
   { id: 'ext', label: 'Extensions', key: 'E', icon: Icon.book, debateOnly: true },

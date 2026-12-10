@@ -87,6 +87,15 @@ export const Icon = {
   check: (p: { s?: number }) => (
     <svg width={p.s ?? 16} height={p.s ?? 16} viewBox="0 0 24 24" {...P} strokeWidth={2.6}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
   ),
+  list: () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" {...P}><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></svg>
+  ),
+  grip: () => (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
+  ),
+  question: () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" {...P}><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" /></svg>
+  ),
   close: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" {...P}><path d="M6 6l12 12M18 6L6 18" /></svg>
   ),

@@ -253,6 +253,8 @@ export function copySheetCells(src: Y.Doc, srcSheet: string, dst: Y.Doc, dstShee
     const id = newId();
     const extra: Record<string, any> = {};
     for (const k of ['mark', 'bold', 'crossed', 'empty', 'ext']) if (n.get(k)) extra[k] = n.get(k);
+    // contention markers carry into templates (and from them into new flows)
+    if (typeof n.get('cont') === 'string') extra.cont = n.get('cont');
     // evidence calls belong to one round: kept for snapshots/restore/duplicate, never for templates
     if (includeCalls && n.get('call')) {
       extra.call = n.get('call');
@@ -260,6 +262,17 @@ export function copySheetCells(src: Y.Doc, srcSheet: string, dst: Y.Doc, dstShee
       const old = n.get('callNote');
       if (old instanceof Y.Text && old.length) note.insert(0, old.toString());
       extra.callNote = note;
+    }
+    // Ask marks belong to one round too: same rule as evidence calls
+    if (includeCalls && n.get('ask')) {
+      extra.ask = n.get('ask');
+      if (n.get('askCx')) extra.askCx = n.get('askCx');
+      for (const k of ['askNote', 'askAnswer']) {
+        const t = new Y.Text();
+        const old = n.get(k);
+        if (old instanceof Y.Text && old.length) t.insert(0, old.toString());
+        extra[k] = t;
+      }
     }
     const nn = makeNode(newParent, dstSheet, (n.get('text') as Y.Text).toString(), extra);
     dNodes.set(id, nn);
